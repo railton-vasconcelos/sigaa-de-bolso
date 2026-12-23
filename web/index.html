@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR" data-mode="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SIGAA de Bolso — Facilita</title>
+    <meta
+      name="description"
+      content="Envie o PDF do Atestado de Matrícula da UFC para sincronizar suas aulas no Google Agenda, baixar .ics ou gerar papel de parede da semana. Roda 100% no navegador, sem senha e sem servidor."
+    />
+    <meta name="theme-color" content="#0F1115" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      (function () {
+        var mode = 'dark';
+        try {
+          var saved = window.localStorage.getItem('facilita-theme-mode');
+          if (saved === 'light' || saved === 'dark') mode = saved;
+        } catch (e) {}
+        document.documentElement.setAttribute('data-mode', mode);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', mode === 'light' ? '#D2D7DE' : '#0F1115');
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -37,7 +37,7 @@ async function extractTextFromPdfFile(file: File): Promise<string> {
       if (!item.str || !item.str.trim()) continue;
 
       const x = item.transform?.[4] ?? 0;
-      const y = Math.round((item.transform?.[5] ?? 0) / 3) * 3;
+      const y = Math.round((item.transform?.[5] ?? 0) / 2.5) * 2.5;
       const row = rows.get(y) ?? [];
       row.push({ x, text: item.str.trim() });
       rows.set(y, row);
@@ -85,7 +85,11 @@ export function useAgendaImport() {
       try {
         const text = await extractTextFromPdfFile(file);
         const result = parseAtestadoText(text, { blocoBaseUrl });
-        const calendar = getSemesterCalendar(result.semesterId);
+        const calendar = getSemesterCalendar(result.semesterId, {
+          startDate: result.startDate,
+          endDate: result.endDate,
+          city: result.city,
+        });
 
         setParsed(result);
         setSemesterOverride({
@@ -117,7 +121,11 @@ export function useAgendaImport() {
 
   const semester: SemesterCalendar | null = useMemo(() => {
     if (!parsed) return null;
-    const base = getSemesterCalendar(parsed.semesterId);
+    const base = getSemesterCalendar(parsed.semesterId, {
+      startDate: parsed.startDate,
+      endDate: parsed.endDate,
+      city: parsed.city,
+    });
     if (!semesterOverride) return base;
     return {
       ...base,

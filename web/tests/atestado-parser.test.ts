@@ -3,65 +3,163 @@ import {
   buildBlocoUrl,
   extractBlockNumber,
   parseAtestadoText,
+  parseWeekdayTimeSlots,
 } from '../src/features/agenda/lib/atestado-parser';
 
-const SAMPLE_ATESTADO_TEXT = `
+// Fixture A — 100% anonimizada, espelhando extração por linha Y (pdfjs-dist)
+const SAMPLE_ATESTADO_MERGED_ROWS = `
 Universidade Federal do Ceará
-SIGAA - Sistema Integrado de Gestão de Atividades Acadêmicas
+Sistema Integrado de Gestão de Atividades Acadêmicas
+Emitido em 02/12/2026 14:09
 ATESTADO DE MATRÍCULA
-Período Letivo: 2026.2
-
-Código Componente Curricular Turma Horário Local Situação
-CK0226 ESTRUTURA DE DADOS 01 24M12 Bloco 910 - Sala 02 MATRICULADO
-CK0201 CÁLCULO I 02 35T12
-Bloco 710 - Sala 201
-MATRICULADO
-QXD0010 ENGENHARIA DE SOFTWARE 01 6N12 Auditório Central MATRICULADO
-
-Total de Componentes: 3
-Código de Verificação: ABC123DEF456
+Período Letivo: 2026.2 Nível: GRADUAÇÃO
+Matrícula: 000000 Vínculo: REGULAR
+Nome: ESTUDANTE EXEMPLO DA SILVA
+Curso: FÍSICA - LICENCIATURA - TN Cidade: FORTALEZA
+Formação: LICENCIATURA
+TURMAS MATRICULADAS: 3
+Componentes Curriculares/Docentes Status Horário
+CB0535 - CÁLCULO DIFERENCIAL E INTEGRAL II MATRICULADO SEG 14:00-16:00
+PROF DOCENTE UM EXEMPLO QUA 14:00-16:00
+Tipo: DISCIPLINA Local: Bloco 919 - Sala 05 SEX 14:00-16:00
+Ano/Periodo: 2026.2 Turma: 08A (10/08/2026 - 11/12/2026)
+Duração da Turma: (10/08/2026 a 11/12/2026)
+CD0505 - FÍSICA I MATRICULADO SEG 16:00-18:00
+PROF DOCENTE DOIS EXEMPLO QUA 16:00-18:00
+Tipo: DISCIPLINA Local: Sala 1067 - Bloco 924 SEX 16:00-18:00
+Ano/Periodo: 2026.2 Turma: 01A (10/08/2026 - 11/12/2026)
+Duração da Turma: (10/08/2026 a 11/12/2026)
+CD0527 - INTRODUÇÃO À ASTROFÍSICA MATRICULADO TER 16:00-18:00
+PROF DOCENTE TRES EXEMPLO QUI 16:00-18:00
+Tipo: DISCIPLINA Local: Sala 1069 - Bloco 924 (10/08/2026 - 11/12/2026)
+Ano/Periodo: 2026.2 Turma: 02A
+Duração da Turma: (10/08/2026 a 11/12/2026)
+Após os períodos de ajustes de matrículas, procure a coordenação do seu curso.
+ATENÇÃO
+Para verificar a autenticidade deste documento acesse http://www.si3.ufc.br/sigaa/documentos/ código 0000000000
+SIGAA | Copyright © 2006-2026 - UFC
 `;
 
-describe('atestado-parser', () => {
-  it('extrai número do bloco em formatos comuns da UFC', () => {
-    expect(extractBlockNumber('Bloco 710 - Sala 201')).toBe('710');
-    expect(extractBlockNumber('BL. 910')).toBe('910');
+// Fixture B — 100% anonimizada, espelhando extração coluna-a-coluna (stream/OCR)
+const SAMPLE_ATESTADO_COLUMN_STREAM = `
+Período Letivo: 2026.2
+Cidade: FORTALEZA
+Turmas Matriculadas: 3
+Componentes Curriculares/Docentes Status Horário
+CB0535 - CÁLCULO DIFERENCIAL E INTEGRAL II
+PROF DOCENTE UM EXEMPLO
+Tipo: DISCIPLINA Local: Bloco 919 - Sala 05
+Ano/Periodo: 2026.2 Turma: 08A
+Duração da Turma: (10/08/2026 a 11/12/2026)
+MATRICULADO SEG 14:00-16:00
+QUA 14:00-16:00
+SEX 14:00-16:00
+(10/08/2026 - 11/12/2026)
+CD0505 - FÍSICA I
+PROF DOCENTE DOIS EXEMPLO
+Tipo: DISCIPLINA Local: Sala 1067 - Bloco 924
+Ano/Periodo: 2026.2 Turma: 01A
+Duração da Turma: (10/08/2026 a 11/12/2026)
+MATRICULADO SEG 16:00-18:00
+QUA 16:00-18:00
+SEX 16:00-18:00
+(10/08/2026 - 11/12/2026)
+CD0527 - INTRODUÇÃO À ASTROFÍSICA
+PROF DOCENTE TRES EXEMPLO
+Tipo: DISCIPLINA Local: Sala 1069 - Bloco 924
+Ano/Periodo: 2026.2 Turma: 02A
+Duração da Turma: (10/08/2026 a 11/12/2026)
+MATRICULADO TER 16:00-18:00
+QUI 16:00-18:00
+(10/08/2026 - 11/12/2026)
+ATENÇÃO
+SIGAA | Copyright © 2006-2026 - UFC
+`;
+
+describe('atestado-parser (formato real UFC)', () => {
+  it('parseWeekdayTimeSlots decodifica horários por extenso e ignora inválidos', () => {
+    const slots = parseWeekdayTimeSlots('SEX 14:00-16:00\nSEG 14:00-16:00\nQUA 14:00-16:00\nSEG 14:00-14:00\nSEG 14:00-16:00');
+    expect(slots).toHaveLength(3);
+    expect(slots.map((s) => s.weekday)).toEqual([2, 4, 6]);
+    expect(slots[0]).toEqual({
+      weekday: 2,
+      startTime: '14:00',
+      endTime: '16:00',
+      durationMinutes: 120,
+    });
+  });
+
+  it('extrai número do bloco antes ou depois da sala', () => {
+    expect(extractBlockNumber('Bloco 919 - Sala 05')).toBe('919');
+    expect(extractBlockNumber('Sala 1067 - Bloco 924')).toBe('924');
     expect(extractBlockNumber('B. 705A - Lab 01')).toBe('705A');
     expect(extractBlockNumber('Auditório Central')).toBeNull();
   });
 
   it('monta URL para o /bloco sem duplicar barras', () => {
-    expect(buildBlocoUrl('710', 'https://facilita.dev/bloco/')).toBe(
-      'https://facilita.dev/bloco/?q=710'
+    expect(buildBlocoUrl('919', 'https://facilita.dev/bloco/')).toBe(
+      'https://facilita.dev/bloco/?q=919'
     );
   });
 
-  it('extrai semestre, disciplinas, horários e links do /bloco de um atestado', () => {
-    const parsed = parseAtestadoText(SAMPLE_ATESTADO_TEXT);
+  it.each([
+    ['colunas mescladas por linha Y', SAMPLE_ATESTADO_MERGED_ROWS],
+    ['stream coluna-a-coluna', SAMPLE_ATESTADO_COLUMN_STREAM],
+  ])('extrai todos os campos corretamente no modo %s', (_label, fixture) => {
+    const parsed = parseAtestadoText(fixture);
+
     expect(parsed.semesterId).toBe('2026.2');
+    expect(parsed.city).toBe('FORTALEZA');
+    expect(parsed.startDate).toBe('2026-08-10');
+    expect(parsed.endDate).toBe('2026-12-11');
     expect(parsed.courses).toHaveLength(3);
 
     expect(parsed.courses[0]).toMatchObject({
-      code: 'CK0226',
-      scheduleRaw: '24M12',
-      blockNumber: '910',
-      blocoUrl: 'https://facilita.dev/bloco/?q=910',
+      code: 'CB0535',
+      name: 'CÁLCULO DIFERENCIAL E INTEGRAL II',
+      professor: 'PROF DOCENTE UM EXEMPLO',
+      classCode: '08A',
+      status: 'MATRICULADO',
+      startDate: '2026-08-10',
+      endDate: '2026-12-11',
+      location: 'Bloco 919 - Sala 05',
+      blockNumber: '919',
+      blocoUrl: 'https://facilita.dev/bloco/?q=919',
     });
-    expect(parsed.courses[0].slots).toHaveLength(2);
+    expect(parsed.courses[0].slots.map((s) => `${s.weekday}:${s.startTime}-${s.endTime}`)).toEqual([
+      '2:14:00-16:00',
+      '4:14:00-16:00',
+      '6:14:00-16:00',
+    ]);
 
     expect(parsed.courses[1]).toMatchObject({
-      code: 'CK0201',
-      scheduleRaw: '35T12',
-      blockNumber: '710',
-      blocoUrl: 'https://facilita.dev/bloco/?q=710',
+      code: 'CD0505',
+      name: 'FÍSICA I',
+      professor: 'PROF DOCENTE DOIS EXEMPLO',
+      classCode: '01A',
+      location: 'Sala 1067 - Bloco 924',
+      blockNumber: '924',
+      blocoUrl: 'https://facilita.dev/bloco/?q=924',
     });
+    expect(parsed.courses[1].slots.map((s) => `${s.weekday}:${s.startTime}-${s.endTime}`)).toEqual([
+      '2:16:00-18:00',
+      '4:16:00-18:00',
+      '6:16:00-18:00',
+    ]);
 
     expect(parsed.courses[2]).toMatchObject({
-      code: 'QXD0010',
-      scheduleRaw: '6N12',
-      blockNumber: null,
-      blocoUrl: null,
+      code: 'CD0527',
+      name: 'INTRODUÇÃO À ASTROFÍSICA',
+      professor: 'PROF DOCENTE TRES EXEMPLO',
+      classCode: '02A',
+      location: 'Sala 1069 - Bloco 924',
+      blockNumber: '924',
+      blocoUrl: 'https://facilita.dev/bloco/?q=924',
     });
+    expect(parsed.courses[2].slots.map((s) => `${s.weekday}:${s.startTime}-${s.endTime}`)).toEqual([
+      '3:16:00-18:00',
+      '5:16:00-18:00',
+    ]);
   });
 
   it('lança erro acionável para PDF sem texto ou sem disciplinas', () => {

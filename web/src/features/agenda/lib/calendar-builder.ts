@@ -26,24 +26,50 @@ export function jsDayToSigaaWeekday(jsDay: number): Weekday | 1 {
   return (jsDay + 1) as Weekday | 1;
 }
 
-export function getSemesterCalendar(semesterId: string | null): SemesterCalendar {
+export interface SemesterCalendarOptions {
+  startDate?: string | null;
+  endDate?: string | null;
+  city?: string | null;
+}
+
+function normalizeCity(city: string): string {
+  return city
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+}
+
+export function getSemesterCalendar(
+  semesterId: string | null,
+  options: SemesterCalendarOptions = {}
+): SemesterCalendar {
   const semesters = calendarioData.semesters;
   const exact = semesterId ? semesters.find((s) => s.id === semesterId) : undefined;
   const selected = exact ?? semesters[semesters.length - 1];
 
-  return {
-    id: selected.id,
-    sourceUrl: calendarioData.sourceUrl,
-    timezone: calendarioData.timezone,
-    verified: selected.verified,
-    isFallback: !exact,
-    startDate: selected.startDate,
-    endDate: selected.endDate,
-    holidays: selected.holidays.map((h) => ({
+  const hasAtestadoDates = Boolean(options.startDate && options.endDate);
+  const startDate = options.startDate || selected.startDate;
+  const endDate = options.endDate || selected.endDate;
+
+  const isFortaleza = !options.city || normalizeCity(options.city) === 'FORTALEZA';
+  const holidays = selected.holidays
+    .filter((h) => isFortaleza || h.scope !== 'fortaleza')
+    .map((h) => ({
       date: h.date,
       name: h.name,
       scope: h.scope as SemesterCalendar['holidays'][number]['scope'],
-    })),
+    }));
+
+  return {
+    id: exact?.id ?? (semesterId ?? selected.id),
+    sourceUrl: calendarioData.sourceUrl,
+    timezone: calendarioData.timezone,
+    verified: hasAtestadoDates ? true : selected.verified,
+    isFallback: !exact && !hasAtestadoDates,
+    startDate,
+    endDate,
+    holidays,
   };
 }
 
@@ -62,9 +88,11 @@ function buildDescription(course: CourseSection): string {
   const lines: string[] = [];
   const headerParts = [course.code];
   if (course.classCode) headerParts.push(`Turma ${course.classCode}`);
-  headerParts.push(course.scheduleRaw);
   lines.push(headerParts.join(' · '));
 
+  if (course.professor) {
+    lines.push(`Docente: ${course.professor}`);
+  }
   if (course.location) {
     lines.push(`Local: ${course.location}`);
   }
@@ -82,13 +110,16 @@ export function buildRecurringEvents(
   const events: RecurringClassEvent[] = [];
 
   for (const course of courses) {
+    const effectiveStart = course.startDate ?? semester.startDate;
+    const effectiveEnd = course.endDate ?? semester.endDate;
+
     for (const slot of course.slots) {
-      const startDate = findFirstOccurrence(semester.startDate, slot.weekday);
-      if (startDate > semester.endDate) continue;
+      const startDate = findFirstOccurrence(effectiveStart, slot.weekday);
+      if (startDate > effectiveEnd) continue;
 
       const excludedDates = semester.holidays
         .filter((holiday) => {
-          if (holiday.date < startDate || holiday.date > semester.endDate) {
+          if (holiday.date < startDate || holiday.date > effectiveEnd) {
             return false;
           }
           const holidayDate = parseIsoDate(holiday.date);
@@ -113,7 +144,7 @@ export function buildRecurringEvents(
         startDate,
         startTime: slot.startTime,
         endTime: slot.endTime,
-        untilDate: semester.endDate,
+        untilDate: effectiveEnd,
         excludedDates,
         timezone: semester.timezone,
         colorIndex: course.colorIndex,

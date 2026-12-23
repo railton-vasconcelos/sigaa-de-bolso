@@ -14,15 +14,15 @@
 ### Fase 1 — Web / PWA (`web/`, rota `/agenda`)
 - [x] Estrutura híbrida pública e auditável (`web/`, `android/`, `docs/`, `SECURITY.md`, CI)
 - [x] Upload **exclusivo por PDF** do Atestado de Matrícula (100% client-side com `pdfjs-dist`)
-- [x] Parser interno de expressões de horário SIGAA (`24M12`, etc.) e extração de número de bloco
-- [x] Corte automático de feriados/recessos via `calendario-ufc.json` (`EXDATE`)
+- [x] Parser calibrado no layout real do Atestado de Matrícula da UFC (horários por extenso `SEG 14:00-16:00`, docente, turma, duração da turma, cidade e extração de bloco antes/depois da sala)
+- [x] Corte automático de feriados/recessos via `calendario-ufc.json` (`EXDATE`, filtrando feriado municipal de Fortaleza fora de Fortaleza)
 - [x] Link direto `facilita.dev/bloco/?q=<bloco>` nos cards e na descrição dos eventos
 - [x] Exportação `.ics` (RFC 5545, `America/Fortaleza`)
 - [x] Sync Google Agenda client-side (`prompt: 'select_account'`, escopo `calendar.app.created`, idempotente via `extendedProperties.private`)
 - [x] Papel de parede da grade semanal em PNG (`1080×1920`, Dark/Light **02. Instrumento**)
 - [x] Regras puras UFC já isoladas e testadas (`ufc-rules.ts`) para reaproveitamento na Fase 2
-- [ ] Calibrar `atestado-parser.ts` com um PDF real anonimizado do Atestado de Matrícula da UFC
-- [ ] Conferir datas oficiais de início/fim de semestre em `calendario-ufc.json` contra a resolução publicada pela UFC
+- [x] Calibrar `atestado-parser.ts` com o layout real do Atestado de Matrícula da UFC (fixtures 100% anonimizadas)
+- [ ] Conferir datas oficiais de início/fim dos demais semestres em `calendario-ufc.json` contra a resolução publicada pela UFC
 - [ ] Configurar `VITE_GOOGLE_CLIENT_ID` e verificação do escopo OAuth na Google Cloud Console
 
 ### Fase 2 — APK Android (`android/`)
@@ -50,8 +50,8 @@
 ---
 
 ## 4. Riscos e Pontos de Atenção
-1. **Formato do texto extraído do PDF:** o layout do Atestado de Matrícula do SIGAA pode variar ligeiramente entre versões/campi (ex.: quebra de coluna, nome longo de disciplina, formato de sala/bloco). **Mitigação:** calibrar `atestado-parser.ts` com PDF real anonimizado e manter fixtures em `web/tests/`.
-2. **Datas do calendário acadêmico:** `calendario-ufc.json` inicia com `verified: false` para os períodos letivos; o usuário sempre pode ajustar início/fim do semestre na própria tela antes de sincronizar.
+1. **Formato do texto extraído do PDF:** calibrado no layout real da UFC (`CB0535 - NOME`, docente, `Local: Bloco 919 - Sala 05` ou `Sala 1067 - Bloco 924`, horários `SEG 14:00-16:00` e `Duração da Turma: (DD/MM/AAAA a DD/MM/AAAA)`), com suporte a extração mesclada por Y e stream coluna-a-coluna.
+2. **Datas do calendário acadêmico:** quando o PDF traz a duração das turmas, `verified` é automaticamente `true`; nos demais casos, `calendario-ufc.json` serve de fallback e o aluno pode ajustar início/fim na tela.
 3. **Verificação OAuth Google Calendar:** o escopo `calendar.app.created` é bem mais restrito que `calendar.events` / `calendar`, mas ainda exige tela de consentimento e política de privacidade pública em `facilita.dev` para remover o limite de test users.
 4. **Mudanças de HTML/ViewState no `si3.ufc.br` (Fase 2):** isolar o scraper em módulo próprio testado com fixtures HTML anonimizadas e respeitar intervalos de sync (`WorkManager` 6–12h).
 

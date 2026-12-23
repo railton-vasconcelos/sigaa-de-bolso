@@ -1,18 +1,112 @@
-import { parseSigaaScheduleExpression } from './sigaa-schedule';
-import { ParsedAtestadoSchema, type CourseSection, type ParsedAtestado } from './types';
+import {
+  ParsedAtestadoSchema,
+  type CourseSection,
+  type ParsedAtestado,
+  type ScheduleSlot,
+  type Weekday,
+} from './types';
 
 export const DEFAULT_BLOCO_URL = 'https://facilita.dev/bloco';
 
-const SEMESTER_REGEX = /(?:Per[ií]odo(?:\s+Letivo)?|Semestre)\s*:?\s*(20\d{2}\.[12])|\b(20\d{2}\.[12])\b/i;
-const COURSE_LINE_REGEX = /\b([A-Z]{2,5}\d{3,5})\b/;
-const SCHEDULE_EXPR_REGEX = /\b[2-7]+[MTN][1-6]+(?:\s+[2-7]+[MTN][1-6]+)*\b/gi;
-const CLASS_CODE_REGEX = /\b(?:Turma\s*:?\s*|T\s*)([A-Z0-9]{2,4})\b/i;
+const WEEKDAY_MAP: Record<string, Weekday> = {
+  SEG: 2,
+  TER: 3,
+  QUA: 4,
+  QUI: 5,
+  SEX: 6,
+  SAB: 7,
+  SÁB: 7,
+};
+
+const WEEKDAY_ABBR_BY_NUM: Record<Weekday, string> = {
+  2: 'SEG',
+  3: 'TER',
+  4: 'QUA',
+  5: 'QUI',
+  6: 'SEX',
+  7: 'SAB',
+};
+
+const SEMESTER_REGEX =
+  /(?:Per[ií]odo(?:\s+Letivo)?|Ano\/Per[ií]odo)\s*:?\s*(20\d{2}\.[12])|\b(20\d{2}\.[12])\b/i;
+const CITY_REGEX =
+  /Cidade:\s*([A-ZÀ-Ú][A-ZÀ-Ú\s-]{1,40}?)(?=\s+(?:Forma[çc][ãa]o|Turmas|N[ií]vel|V[ií]nculo)|$)/i;
+const COURSE_START_REGEX = /^([A-Z]{2,5}\d{3,5})\s*[-–—]\s*(.+)$/;
+const WEEKDAY_TIME_REGEX =
+  /\b(SEG|TER|QUA|QUI|SEX|S[AÁ]B)\s+(\d{2}:\d{2})\s*[-–—a]\s*(\d{2}:\d{2})\b/gi;
+const LOCAL_REGEX =
+  /Local:\s*(.+?)(?=\s+(?:SEG|TER|QUA|QUI|SEX|S[AÁ]B)\s+\d{2}:\d{2}|\s+Ano\/Per|\s+Turma:|\s+Dura[çc][ãa]o|\s+MATRICULAD|\s+\(\d{2}\/\d{2}\/\d{4}|$)/i;
+const TURMA_REGEX = /Turma:\s*([A-Z0-9]{1,6})\b/i;
 const BLOCK_REGEX = /\b(?:BLOCO|BL\.?|B\.)\s*([0-9]{2,4}[A-Z]?)\b/i;
-const LOCATION_HINT_REGEX = /\b(?:BLOCO|BL\.?|B\.|SALA|LAB(?:ORAT[ÓO]RIO)?|AUDIT[ÓO]RIO|ANFITEATRO)\b/i;
-const FOOTER_STOP_REGEX = /^(?:Observa[çc][õo]es|Total\s+de\s+Componentes|Aten[çc][ãa]o|C[óo]digo\s+de\s+Verifica[çc][ãa]o|Emitido\s+em)\b/i;
+const DATE_RANGE_REGEX =
+  /\((\d{2})\/(\d{2})\/(\d{4})\s*(?:a|-|–|—)\s*(\d{2})\/(\d{2})\/(\d{4})\)/i;
+const STATUS_REGEX = /\b(MATRICULAD[OA])\b/i;
+const FOOTER_STOP_REGEX =
+  /^(?:Ap[óo]s\s+os\s+per[ií]odos\s+de\s+ajustes|ATEN[ÇC][ÃA]O\b|Para\s+verificar\s+a\s+autenticidade|SIGAA\s*\||Observa[çc][õo]es|Total\s+de\s+Componentes|C[óo]digo\s+de\s+Verifica[çc][ãa]o|Emitido\s+em)/i;
+const METADATA_LINE_REGEX = /^(?:Tipo:|Local:|Ano\/Per|Turma:|Dura[çc][ãa]o)/i;
+const RIGHT_COL_SUFFIX_REGEX =
+  /\s*(?:\bMATRICULAD[OA]\b|\b(?:SEG|TER|QUA|QUI|SEX|S[AÁ]B)\s+\d{2}:\d{2}\s*[-–—a]\s*\d{2}:\d{2}|\(\d{2}\/\d{2}\/\d{4}\s*(?:a|-|–|—)\s*\d{2}\/\d{2}\/\d{4}\)).*$/i;
+
+function cleanLine(line: string): string {
+  return line.replace(/\s+/g, ' ').trim();
+}
+
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function brDateToIso(day: string, month: string, year: string): string {
+  return `${year}-${month}-${day}`;
+}
 
 /**
- * Extrai o identificador de bloco (ex.: "710", "705A") a partir do texto do local da turma.
+ * Extrai horários por extenso do Atestado de Matrícula da UFC
+ * (ex.: "SEG 14:00-16:00", "TER 16:00-18:00", "QUA 14:00-16:00").
+ */
+export function parseWeekdayTimeSlots(text: string): ScheduleSlot[] {
+  const seen = new Set<string>();
+  const slots: ScheduleSlot[] = [];
+  const regex = new RegExp(WEEKDAY_TIME_REGEX.source, 'gi');
+
+  for (const match of text.matchAll(regex)) {
+    const abbr = match[1].toUpperCase();
+    const weekday = WEEKDAY_MAP[abbr];
+    const startTime = match[2];
+    const endTime = match[3];
+    if (!weekday) continue;
+
+    const startMin = toMinutes(startTime);
+    const endMin = toMinutes(endTime);
+    if (endMin <= startMin) continue;
+
+    const key = `${weekday}-${startTime}-${endTime}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    slots.push({
+      weekday,
+      startTime,
+      endTime,
+      durationMinutes: endMin - startMin,
+    });
+  }
+
+  return slots.sort((a, b) => {
+    if (a.weekday !== b.weekday) return a.weekday - b.weekday;
+    return toMinutes(a.startTime) - toMinutes(b.startTime);
+  });
+}
+
+function formatScheduleSummary(slots: ScheduleSlot[]): string {
+  return slots
+    .map((slot) => `${WEEKDAY_ABBR_BY_NUM[slot.weekday]} ${slot.startTime}-${slot.endTime}`)
+    .join(' · ');
+}
+
+/**
+ * Extrai o identificador de bloco (ex.: "919", "924", "705A") mesmo quando
+ * o bloco vem depois da sala (ex.: "Sala 1067 - Bloco 924").
  */
 export function extractBlockNumber(location: string | undefined): string | null {
   if (!location) return null;
@@ -25,114 +119,93 @@ export function buildBlocoUrl(blockNumber: string, baseUrl: string = DEFAULT_BLO
   return `${cleanBase}/?q=${encodeURIComponent(blockNumber)}`;
 }
 
-function cleanLine(line: string): string {
-  return line.replace(/\s+/g, ' ').trim();
-}
-
 function extractSemesterId(text: string): string | null {
   const match = text.match(SEMESTER_REGEX);
   return match ? (match[1] ?? match[2] ?? null) : null;
 }
 
-function stripNoise(value: string): string {
-  return value
-    .replace(/\bMATRICULAD[OA]\b/gi, '')
-    .replace(/\b(?:\d{2,3}\s*h(?:oras?)?)\b/gi, '')
-    .replace(/[|•·\-–—]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+function extractCity(text: string): string | null {
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = cleanLine(rawLine);
+    const match = line.match(CITY_REGEX);
+    if (match?.[1]) {
+      return match[1].trim().toUpperCase();
+    }
+  }
+  return null;
+}
+
+function stripRightColumns(line: string): string {
+  return line.replace(RIGHT_COL_SUFFIX_REGEX, '').trim();
 }
 
 function parseCourseBlock(
   lines: string[],
   code: string,
+  firstLineRest: string,
   colorIndex: number,
   blocoBaseUrl: string
 ): CourseSection | null {
-  const joined = lines.join(' ');
-  const scheduleMatches = joined.match(SCHEDULE_EXPR_REGEX);
-  if (!scheduleMatches || scheduleMatches.length === 0) {
-    return null;
-  }
-
-  const scheduleRaw = scheduleMatches.map((m) => m.toUpperCase()).join(' ');
-  const slots = parseSigaaScheduleExpression(scheduleRaw);
+  const joined = lines.join('\n');
+  const slots = parseWeekdayTimeSlots(joined);
   if (slots.length === 0) {
     return null;
   }
 
-  // Separa linha principal para extrair nome da disciplina
-  const firstLine = lines[0] ?? '';
-  const codePos = firstLine.indexOf(code);
-  let nameCandidate = codePos >= 0 ? firstLine.slice(codePos + code.length) : firstLine;
+  const name = stripRightColumns(firstLineRest).replace(/\s*[-–—]\s*$/, '').trim() || code;
 
-  // Remove trecho de horário e turma caso estejam na mesma linha
-  const firstScheduleMatch = nameCandidate.match(SCHEDULE_EXPR_REGEX);
-  if (firstScheduleMatch && firstScheduleMatch[0]) {
-    const idx = nameCandidate.indexOf(firstScheduleMatch[0]);
-    if (idx >= 0) {
-      nameCandidate = nameCandidate.slice(0, idx);
+  // Docente costuma aparecer na linha seguinte ao código + nome
+  let professor: string | undefined;
+  if (lines[1]) {
+    const candidate = stripRightColumns(lines[1]);
+    if (
+      candidate.length >= 3 &&
+      !METADATA_LINE_REGEX.test(candidate) &&
+      !STATUS_REGEX.test(candidate) &&
+      !/^\d{2}:\d{2}/.test(candidate)
+    ) {
+      professor = candidate;
     }
   }
 
-  // Remove eventual texto de local/sala caso venha antes do horário na mesma linha
-  const locInline = nameCandidate.match(/\b(?:Bloco|BL\.?|Sala|Lab(?:orat[óo]rio)?|Audit[óo]rio)\b.*$/i);
-  let locationCandidate: string | undefined;
-  if (locInline && locInline[0]) {
-    locationCandidate = locInline[0].trim();
-    nameCandidate = nameCandidate.slice(0, locInline.index);
-  }
-
-  // Remove código de turma solto do final do nome
-  nameCandidate = stripNoise(
-    nameCandidate.replace(/\b(?:Turma\s*:?\s*)[A-Z0-9]{2,4}\b/gi, '')
-  );
-
-  // Se a linha do código tinha pouco texto, tenta a linha seguinte (comum em PDFs com quebra de coluna)
-  if (nameCandidate.length < 3 && lines[1] && !SCHEDULE_EXPR_REGEX.test(lines[1])) {
-    SCHEDULE_EXPR_REGEX.lastIndex = 0;
-    nameCandidate = stripNoise(lines[1]);
-  }
-  SCHEDULE_EXPR_REGEX.lastIndex = 0;
-
-  if (nameCandidate.length < 2) {
-    nameCandidate = code;
-  }
-
-  // Procura turma
-  const classMatch = joined.match(CLASS_CODE_REGEX);
-  const classCode = classMatch ? classMatch[1].toUpperCase() : undefined;
-
-  // Procura local (ex.: "Bloco 710 - Sala 201")
-  if (!locationCandidate) {
-    for (const line of lines) {
-      if (LOCATION_HINT_REGEX.test(line)) {
-        const cleaned = line
-          .replace(SCHEDULE_EXPR_REGEX, '')
-          .replace(COURSE_LINE_REGEX, '')
-          .replace(/\bMATRICULAD[OA]\b/gi, '')
-          .replace(/\s+/g, ' ')
-          .trim();
-        SCHEDULE_EXPR_REGEX.lastIndex = 0;
-        const hintMatch = cleaned.match(/\b(?:Bloco|BL\.?|B\.|Sala|Lab(?:orat[óo]rio)?|Audit[óo]rio|Anfiteatro).*$/i);
-        if (hintMatch && hintMatch[0]) {
-          locationCandidate = hintMatch[0].replace(/[|•]+/g, ' ').trim();
-          break;
-        }
-      }
+  // Local ("Bloco 919 - Sala 05" ou "Sala 1067 - Bloco 924")
+  let location: string | undefined;
+  for (const line of lines) {
+    const match = line.match(LOCAL_REGEX);
+    if (match?.[1]) {
+      location = match[1].replace(/\s*[-–—]\s*$/, '').trim();
+      break;
     }
   }
 
-  const blockNumber = extractBlockNumber(locationCandidate);
+  const classMatch = joined.match(TURMA_REGEX);
+  const classCode = classMatch?.[1]?.toUpperCase();
+
+  const statusMatch = joined.match(STATUS_REGEX);
+  const status = statusMatch?.[1]?.toUpperCase();
+
+  const dateRangeMatch = joined.match(DATE_RANGE_REGEX);
+  const startDate = dateRangeMatch
+    ? brDateToIso(dateRangeMatch[1], dateRangeMatch[2], dateRangeMatch[3])
+    : undefined;
+  const endDate = dateRangeMatch
+    ? brDateToIso(dateRangeMatch[4], dateRangeMatch[5], dateRangeMatch[6])
+    : undefined;
+
+  const blockNumber = extractBlockNumber(location);
   const blocoUrl = blockNumber ? buildBlocoUrl(blockNumber, blocoBaseUrl) : null;
 
   return {
     code,
-    name: nameCandidate,
+    name,
+    professor,
     classCode,
-    scheduleRaw,
+    status,
+    startDate,
+    endDate,
+    scheduleRaw: formatScheduleSummary(slots),
     slots,
-    location: locationCandidate,
+    location,
     blockNumber,
     blocoUrl,
     colorIndex: colorIndex % 6,
@@ -140,8 +213,9 @@ function parseCourseBlock(
 }
 
 /**
- * Extrai semestre e disciplinas matriculadas a partir do texto extraído do PDF
- * do Atestado de Matrícula do SIGAA/UFC.
+ * Extrai semestre, cidade, janela de datas e disciplinas matriculadas a partir
+ * do texto do PDF do Atestado de Matrícula real da UFC (colunas mescladas por Y
+ * ou stream coluna-a-coluna).
  */
 export function parseAtestadoText(
   text: string,
@@ -160,19 +234,17 @@ export function parseAtestadoText(
   }
 
   const semesterId = extractSemesterId(text);
-  const courseStarts: Array<{ index: number; code: string }> = [];
+  const city = extractCity(text);
 
+  const courseStarts: Array<{ index: number; code: string; rest: string }> = [];
   for (let i = 0; i < rawLines.length; i += 1) {
     const line = rawLines[i];
-    if (FOOTER_STOP_REGEX.test(line)) {
+    if (courseStarts.length > 0 && FOOTER_STOP_REGEX.test(line)) {
       break;
     }
-    const match = line.match(COURSE_LINE_REGEX);
+    const match = line.match(COURSE_START_REGEX);
     if (!match) continue;
-
-    // Ignora códigos de verificação de rodapé ou linhas que são claramente matrícula numérica
-    const code = match[1].toUpperCase();
-    courseStarts.push({ index: i, code });
+    courseStarts.push({ index: i, code: match[1].toUpperCase(), rest: match[2] });
   }
 
   const courses: CourseSection[] = [];
@@ -188,13 +260,19 @@ export function parseAtestadoText(
       const candidate = rawLines[lineIdx];
       if (FOOTER_STOP_REGEX.test(candidate)) break;
       blockLines.push(candidate);
-      if (blockLines.length >= 6) break;
+      if (blockLines.length >= 12) break;
     }
 
-    const parsed = parseCourseBlock(blockLines, start.code, courses.length, blocoBaseUrl);
+    const parsed = parseCourseBlock(
+      blockLines,
+      start.code,
+      start.rest,
+      courses.length,
+      blocoBaseUrl
+    );
     if (!parsed) continue;
 
-    const uniqueKey = `${parsed.code}-${parsed.scheduleRaw}`;
+    const uniqueKey = `${parsed.code}-${parsed.classCode ?? ''}-${parsed.scheduleRaw}`;
     if (seenKeys.has(uniqueKey)) continue;
     seenKeys.add(uniqueKey);
 
@@ -207,8 +285,20 @@ export function parseAtestadoText(
     );
   }
 
+  const startDates = courses
+    .map((c) => c.startDate)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  const endDates = courses
+    .map((c) => c.endDate)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+
   return ParsedAtestadoSchema.parse({
     semesterId,
+    city,
+    startDate: startDates[0] ?? null,
+    endDate: endDates[endDates.length - 1] ?? null,
     courses,
   });
 }

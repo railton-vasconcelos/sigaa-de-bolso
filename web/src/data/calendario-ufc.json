@@ -20,8 +20,8 @@
     {
       "id": "2026.2",
       "verified": false,
-      "startDate": "2026-08-03",
-      "endDate": "2026-12-05",
+      "startDate": "2026-08-10",
+      "endDate": "2026-12-11",
       "holidays": [
         { "date": "2026-08-15", "name": "Nossa Senhora da Assunção", "scope": "fortaleza" },
         { "date": "2026-09-07", "name": "Independência do Brasil", "scope": "nacional" },

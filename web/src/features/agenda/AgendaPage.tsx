@@ -174,6 +174,11 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
                   <span className="badge badge-accent tabular-nums">
                     Semestre {semester.id}
                   </span>
+                  {parsed.startDate && parsed.endDate && (
+                    <span className="badge badge-ok">
+                      Datas lidas do Atestado
+                    </span>
+                  )}
                   <span className="badge tabular-nums">
                     {parsed.courses.length} disciplinas · {events.length} encontros semanais
                   </span>
@@ -375,11 +380,19 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
                         {course.code}
                         {course.classCode ? ` · T${course.classCode}` : ''}
                       </span>
-                      <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    </div>
+                    <h3 className="course-name">{course.name}</h3>
+                    {course.professor && (
+                      <div className="course-detail">
+                        <span>{course.professor}</span>
+                      </div>
+                    )}
+                    <div className="course-detail">
+                      <Calendar size={14} aria-hidden="true" />
+                      <span className="mono" style={{ fontSize: '0.78rem' }}>
                         {course.scheduleRaw}
                       </span>
                     </div>
-                    <h3 className="course-name">{course.name}</h3>
                     {course.location && (
                       <div className="course-detail">
                         <MapPin size={14} aria-hidden="true" />

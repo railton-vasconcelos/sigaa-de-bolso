@@ -30,10 +30,11 @@ Qualquer domínio fora desta lista não deve ser contatado pelo aplicativo.
 ### Android APK (Fase 2 — planejado)
 | Domínio | Quando é contatado | Finalidade |
 | --- | --- | --- |
-| `si3.ufc.br` | Login manual e sync periódico em background (`WorkManager`) | Leitura direta de turmas, faltas, notas e links pelo próprio aparelho |
+| `si3.ufc.br` | Login manual e sync periódico em background (`WorkManager`) | Leitura direta de turmas, informações, participantes, faltas, notas e links pelo próprio aparelho |
+| `facilita.dev` | Opcional (`GET /agenda/calendario-ufc.json`) | Somente leitura de JSON estático público com feriados e recessos oficiais da UFC (zero dados enviados) |
 | `accounts.google.com` / `www.googleapis.com` | **Opcional**, se o usuário ativar sync com Google Agenda | Mesma integração de calendário dedicado |
 
-No Android, as credenciais serão armazenadas exclusivamente no armazenamento criptografado local (**Android Keystore** / `EncryptedSharedPreferences`).
+No Android, as credenciais serão armazenadas exclusivamente no armazenamento criptografado local (**Jetpack DataStore + Google Tink / Android Keystore**).
 
 ---
 

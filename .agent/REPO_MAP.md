@@ -34,17 +34,19 @@ Repositório híbrido (`web/` + `android/`), **público e auditável**, do ecoss
   - `web/tests/` — 4 suítes Vitest (`atestado-parser`, `calendar-builder`, `ics`, `ufc-rules`)
 
 ## Decisões Fechadas
-1. **Entrada na Web:** apenas upload do PDF do Atestado de Matrícula (sem `24M12` e sem colar texto).
-2. **Privacidade:** fixtures em `web/tests/` são 100% anonimizadas; zero dados pessoais no repo.
-3. **Google Agenda:** escopo restrito `calendar.app.created` + `prompt: 'select_account'` + agenda dedicada `UFC — <semestre>`.
-4. **Cross-over:** link `https://facilita.dev/bloco/?q=<bloco>` nos cards e eventos + papel de parede PNG.
+1. **Ordem de entrega:** Web (`facilita.dev/agenda`, Marcos 1–2) primeiro; depois APK Android (Marcos 3–6) conforme `docs/PLAN.md`.
+2. **Entrada na Web:** apenas upload do PDF do Atestado de Matrícula (sem `24M12` e sem colar texto).
+3. **Privacidade:** fixtures em testes são 100% anonimizadas; zero dados pessoais no repo; zero backend no HAIKU.
+4. **Google Agenda:** escopo restrito `calendar.app.created` + `prompt: 'select_account'` + agenda dedicada `UFC — <semestre>`.
+5. **Cross-over e calendário estático:** link `https://facilita.dev/bloco/?q=<bloco>` nos cards, eventos e widgets + `/agenda/calendario-ufc.json` estático servido pelo Worker `facilita-agenda`.
+6. **Stack & distribuição Android:** Kotlin 2.1 + Compose + Glance + Room + DataStore/Tink (Keystore) + OkHttp/Jsoup (+ WebView fallback) + WorkManager; build via GitHub Actions e distribuição via GitHub Releases (`SHA256SUMS.txt`), sem Play Store inicialmente.
 
 ## Comandos de Validação
 ```bash
 cd web && npm run typecheck && npm test && npm run build
 ```
 
-## Próximos Passos (para a próxima sessão)
-1. Planejar e iniciar deploy Web (`VITE_GOOGLE_CLIENT_ID` na Google Cloud Console, criar repo remoto no GitHub, `cf deploy` do Worker `facilita-agenda`, atualizar `facilita/docs/catalog.json`).
-2. Planejar Fase 2 (`android/`): cliente HTTP/JSF `si3.ufc.br`, Android Keystore, widgets Glance e workflow GitHub Actions para APK com SHA-256.
-3. Conferir datas oficiais de `2026.1` e `2027.1` em `web/src/data/calendario-ufc.json`.
+## Próximos Passos (6 Marcos em `docs/PLAN.md`)
+1. **Marco 1 (`web/`):** corrigir timezone `UNTIL` noturno (UTC-3), `DTSTART` em feriado, `recesses` multi-dia + campi UFC + `2027.2`, publicar `dist/calendario-ufc.json`, `colorId`/lembretes, desmarcar feriados/recessos, seção de Privacidade & Auditoria e `google-calendar.test.ts`.
+2. **Marco 2 (Deploy Web + Hub):** criar repo remoto no GitHub, configurar `VITE_GOOGLE_CLIENT_ID`, `cf deploy` do Worker `facilita-agenda` e atualizar `facilita/docs/catalog.json`, `ROADMAP.md` e `README.md`.
+3. **Marcos 3–6 (`android/`):** fundação Gradle/Compose/Glance + `UfcRules.kt`, cliente SIGAA/5 parsers com fixtures anonimizadas, UI "SIGAA melhorado" + `WorkManager`, widgets `CourseCardWidget` (por cadeira) / `SemesterOverviewWidget` e release assinada no GitHub Actions.

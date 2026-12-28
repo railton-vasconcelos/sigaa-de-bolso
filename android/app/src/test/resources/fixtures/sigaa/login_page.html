@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><title>SIGAA - Login</title></head>
+<body>
+  <form name="loginForm" action="/sigaa/logar.do?dispatch=logOn" method="post">
+    <input type="hidden" name="javax.faces.ViewState" value="ANON_VIEWSTATE_LOGIN_01" />
+    <input type="hidden" name="width" value="1920" />
+    <input type="hidden" name="height" value="1080" />
+    <label for="login">Usuário:</label>
+    <input id="login" type="text" name="user.login" />
+    <label for="senha">Senha:</label>
+    <input id="senha" type="password" name="user.senha" />
+    <input type="submit" name="entrar" value="Entrar" />
+  </form>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><title>SIGAA - Portal do Discente</title></head>
+<body>
+  <div id="info-usuario">
+    <p class="usuario"><span>ALUNO EXEMPLO 01</span></p>
+    <p class="unidade">UNIDADE EXEMPLO - CAMPUS EXEMPLO</p>
+  </div>
+  <div class="periodo-atual">Período Letivo: 2026.2</div>
+  <div id="turmas-portal">
+    <h4>Turmas do Semestre</h4>
+    <form id="formPortal" action="/sigaa/portais/discente/discente.jsf" method="post">
+      <input type="hidden" name="javax.faces.ViewState" value="ANON_VIEWSTATE_PORTAL" />
+      <table class="listagem">
+        <thead>
+          <tr>
+            <th>Componente Curricular</th>
+            <th>Local</th>
+            <th>Horário</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="linhaPar">
+            <td class="descricao">
+              <a href="#" onclick="jsfcljs(document.getElementById('formPortal'),{'formPortal:turma0':'formPortal:turma0','idTurma':'90001'},'');return false">
+                CK0101 - ESTRUTURAS DE DADOS (2026.2 - T01)
+              </a>
+            </td>
+            <td class="info">Bloco 910 - Sala 04</td>
+            <td class="info">SEG 14:00-16:00 QUA 14:00-16:00</td>
+          </tr>
+          <tr class="linhaImpar">
+            <td class="descricao">
+              <a href="#" onclick="jsfcljs(document.getElementById('formPortal'),{'formPortal:turma1':'formPortal:turma1','idTurma':'90002'},'');return false">
+                CB0535 - CÁLCULO II - Turma 02
+              </a>
+            </td>
+            <td class="info">Sala 1067 - Bloco 924</td>
+            <td class="info">35T34</td>
+          </tr>
+          <tr class="linhaPar">
+            <td class="descricao">
+              <a href="#" onclick="jsfcljs(document.getElementById('formPortal'),{'formPortal:turma2':'formPortal:turma2','idTurma':'90003'},'');return false">
+                CD0505 - FÍSICA EXPERIMENTAL I
+              </a>
+            </td>
+            <td class="info">Laboratório 02 - Bloco 922A</td>
+            <td class="info">SEX 08:00-10:00</td>
+          </tr>
+        </tbody>
+      </table>
+    </form>
+  </div>
+</body>
+</html>

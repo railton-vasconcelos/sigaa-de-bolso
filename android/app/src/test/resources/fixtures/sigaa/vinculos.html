@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><title>SIGAA - Meus Vínculos</title></head>
+<body>
+  <h2>Escolha o vínculo para acessar o sistema</h2>
+  <form id="formVinculos" action="/sigaa/vinculos.jsf" method="post">
+    <input type="hidden" name="javax.faces.ViewState" value="ANON_VIEWSTATE_VINCULOS" />
+    <table class="listagem">
+      <thead>
+        <tr>
+          <th>Vínculo</th>
+          <th>Matrícula / SIAPE</th>
+          <th>Unidade</th>
+          <th>Situação</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="linhaPar">
+          <td>
+            <a href="#" onclick="jsfcljs(document.getElementById('formVinculos'),{'formVinculos:sel0':'formVinculos:sel0','idVinculo':'101'},'');return false">
+              Discente - Ciência da Computação (Graduação)
+            </a>
+          </td>
+          <td>000001</td>
+          <td>Centro de Ciências - Fortaleza</td>
+          <td>Ativo</td>
+        </tr>
+        <tr class="linhaImpar">
+          <td>
+            <a href="#" onclick="jsfcljs(document.getElementById('formVinculos'),{'formVinculos:sel1':'formVinculos:sel1','idVinculo':'202'},'');return false">
+              Monitor - Álgebra Linear (Graduação)
+            </a>
+          </td>
+          <td>000002</td>
+          <td>Departamento de Matemática</td>
+          <td>Ativo</td>
+        </tr>
+      </tbody>
+    </table>
+  </form>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><title>SIGAA - Login</title></head>
+<body>
+  <div id="painel-erros">Usuário e/ou senha inválidos.</div>
+  <form name="loginForm" action="/sigaa/logar.do?dispatch=logOn" method="post">
+    <input type="hidden" name="javax.faces.ViewState" value="ANON_VIEWSTATE_LOGIN_ERR" />
+    <input type="text" name="user.login" />
+    <input type="password" name="user.senha" />
+    <input type="submit" name="entrar" value="Entrar" />
+  </form>
+</body>
+</html>

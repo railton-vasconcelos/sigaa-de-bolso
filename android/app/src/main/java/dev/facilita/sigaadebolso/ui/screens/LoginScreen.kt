@@ -60,6 +60,8 @@ data class LoginUiState(
 fun LoginScreen(
     state: LoginUiState,
     hasOfflineCache: Boolean,
+    lastCrashSummary: String? = null,
+    onDismissLastCrash: () -> Unit = {},
     onLoginSubmit: (username: String, password: String) -> Unit,
     onSelectBond: (SigaaBond) -> Unit,
     onCancelBondSelection: () -> Unit,
@@ -96,6 +98,25 @@ fun LoginScreen(
                     text = "UFC · conexão direta no si3.ufc.br",
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.accent,
+                )
+            }
+        }
+
+        if (!lastCrashSummary.isNullOrBlank()) {
+            InstrumentoCard(
+                backgroundColor = colors.warnSoft,
+                borderColor = colors.warn.copy(alpha = 0.5f),
+            ) {
+                SectionEyebrow("Diagnóstico local (último erro)")
+                Text(
+                    text = lastCrashSummary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.warn,
+                )
+                InstrumentoSecondaryButton(
+                    text = "Fechar aviso",
+                    onClick = onDismissLastCrash,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.facilita.sigaadebolso.data.local.AppPreferencesState
+import dev.facilita.sigaadebolso.data.local.LastCrashStore
 import dev.facilita.sigaadebolso.di.AppContainer
 import dev.facilita.sigaadebolso.di.AppContainerHolder
 import dev.facilita.sigaadebolso.ui.SigaaDeBolsoApp
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LastCrashStore.installGlobalHandler(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),

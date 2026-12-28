@@ -10,7 +10,9 @@ import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -47,10 +49,10 @@ class SecureCredentialVault internal constructor(
         }
     }
 
-    override suspend fun read(): SigaaCredentials? {
+    override suspend fun read(): SigaaCredentials? = withContext(Dispatchers.IO) {
         val prefs = dataStore.data.first()
-        val encoded = prefs[ENCRYPTED_PAYLOAD_KEY] ?: return null
-        return try {
+        val encoded = prefs[ENCRYPTED_PAYLOAD_KEY] ?: return@withContext null
+        try {
             val ciphertext = Base64.getDecoder().decode(encoded)
             val plaintext = aead().decrypt(ciphertext, ASSOCIATED_DATA)
             val payload = json.decodeFromString<VaultPayload>(String(plaintext, Charsets.UTF_8))
@@ -67,6 +69,7 @@ class SecureCredentialVault internal constructor(
             }
         } catch (_: GeneralSecurityException) {
             // Chave invalidada ou dado corrompido: limpa o cofre para evitar falhas repetidas.
+            cachedAead = null
             clear()
             null
         } catch (_: IllegalArgumentException) {
@@ -78,7 +81,7 @@ class SecureCredentialVault internal constructor(
         }
     }
 
-    override suspend fun save(credentials: SigaaCredentials) {
+    override suspend fun save(credentials: SigaaCredentials) = withContext(Dispatchers.IO) {
         require(credentials.username.isNotBlank()) { "Usuário não pode ser vazio." }
         require(credentials.password.isNotEmpty()) { "Senha não pode ser vazia." }
 
@@ -89,12 +92,18 @@ class SecureCredentialVault internal constructor(
             selectedBondLabel = credentials.selectedBondLabel,
         )
         val plaintext = json.encodeToString(payload).toByteArray(Charsets.UTF_8)
-        val ciphertext = aead().encrypt(plaintext, ASSOCIATED_DATA)
+        val ciphertext = try {
+            aead().encrypt(plaintext, ASSOCIATED_DATA)
+        } catch (_: GeneralSecurityException) {
+            cachedAead = null
+            aead().encrypt(plaintext, ASSOCIATED_DATA)
+        }
         val encoded = Base64.getEncoder().encodeToString(ciphertext)
 
         dataStore.edit { prefs ->
             prefs[ENCRYPTED_PAYLOAD_KEY] = encoded
         }
+        Unit
     }
 
     override suspend fun updateSelectedBond(index: Int, label: String?) {
@@ -102,10 +111,11 @@ class SecureCredentialVault internal constructor(
         save(current.copy(selectedBondIndex = index, selectedBondLabel = label))
     }
 
-    override suspend fun clear() {
+    override suspend fun clear() = withContext(Dispatchers.IO) {
         dataStore.edit { prefs ->
             prefs.remove(ENCRYPTED_PAYLOAD_KEY)
         }
+        Unit
     }
 
     @Serializable
@@ -125,20 +135,45 @@ class SecureCredentialVault internal constructor(
         private const val MASTER_KEY_URI = "android-keystore://sigaa_de_bolso_master_key"
 
         @Suppress("DEPRECATION")
+        private fun buildAead(appContext: Context, useMasterKey: Boolean): Aead {
+            val builder = AndroidKeysetManager.Builder()
+                .withSharedPref(appContext, KEYSET_NAME, KEYSET_PREF_FILE)
+                .withKeyTemplate(KeyTemplates.get("AES256_GCM"))
+            if (useMasterKey) {
+                builder.withMasterKeyUri(MASTER_KEY_URI)
+            }
+            return builder.build().keysetHandle.getPrimitive(Aead::class.java)
+        }
+
+        private fun clearKeysetPrefs(appContext: Context) {
+            appContext.getSharedPreferences(KEYSET_PREF_FILE, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .commit()
+        }
+
+        private fun createAeadSafely(appContext: Context): Aead {
+            AeadConfig.register()
+            return try {
+                buildAead(appContext, useMasterKey = true)
+            } catch (_: Exception) {
+                // Recupera de keyset corrompido ou chave do Android Keystore invalidada após reinstall/update.
+                clearKeysetPrefs(appContext)
+                try {
+                    buildAead(appContext, useMasterKey = true)
+                } catch (_: Exception) {
+                    // Fallback para bug de Android Keystore em fabricantes específicos (sandbox MODE_PRIVATE + allowBackup=false).
+                    clearKeysetPrefs(appContext)
+                    buildAead(appContext, useMasterKey = false)
+                }
+            }
+        }
+
         fun create(context: Context): SecureCredentialVault {
             val appContext = context.applicationContext
             return SecureCredentialVault(
                 dataStore = appContext.credentialsDataStore,
-                aeadProvider = {
-                    AeadConfig.register()
-                    val keysetHandle = AndroidKeysetManager.Builder()
-                        .withSharedPref(appContext, KEYSET_NAME, KEYSET_PREF_FILE)
-                        .withKeyTemplate(KeyTemplates.get("AES256_GCM"))
-                        .withMasterKeyUri(MASTER_KEY_URI)
-                        .build()
-                        .keysetHandle
-                    keysetHandle.getPrimitive(Aead::class.java)
-                },
+                aeadProvider = { createAeadSafely(appContext) },
             )
         }
     }

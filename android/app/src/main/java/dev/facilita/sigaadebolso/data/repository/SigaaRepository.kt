@@ -21,6 +21,7 @@ import dev.facilita.sigaadebolso.domain.calendar.UfcCalendarData
 import dev.facilita.sigaadebolso.domain.model.CourseSnapshot
 import dev.facilita.sigaadebolso.domain.model.SyncMeta
 import dev.facilita.sigaadebolso.sync.LocalNotifier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,12 +119,22 @@ class SigaaRepository(
             val result = sigaaLoginFlow.login(username = username, password = password)
             when (result) {
                 is SigaaLoginResult.Success -> {
-                    credentialVault.save(SigaaCredentials(username = username, password = password))
-                    runSyncAndNotify(result.portal)
+                    runCatching {
+                        credentialVault.save(SigaaCredentials(username = username, password = password))
+                    }
+                    try {
+                        runSyncAndNotify(result.portal)
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Throwable) {
+                        return SigaaLoginResult.Error(formatStageError("sync", ex), ex)
+                    }
                     result
                 }
                 is SigaaLoginResult.BondSelectionRequired -> {
-                    credentialVault.save(SigaaCredentials(username = username, password = password))
+                    runCatching {
+                        credentialVault.save(SigaaCredentials(username = username, password = password))
+                    }
                     result
                 }
                 is SigaaLoginResult.InvalidCredentials,
@@ -131,6 +142,10 @@ class SigaaRepository(
                 is SigaaLoginResult.Error,
                 -> result
             }
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Throwable) {
+            SigaaLoginResult.Error(formatStageError("login", ex), ex)
         } finally {
             _isSyncing.value = false
         }
@@ -141,10 +156,22 @@ class SigaaRepository(
         return try {
             val result = sigaaLoginFlow.selectBond(bond)
             if (result is SigaaLoginResult.Success) {
-                credentialVault.updateSelectedBond(bond.index, bond.label)
-                runSyncAndNotify(result.portal)
+                runCatching {
+                    credentialVault.updateSelectedBond(bond.index, bond.label)
+                }
+                try {
+                    runSyncAndNotify(result.portal)
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Throwable) {
+                    return SigaaLoginResult.Error(formatStageError("sync", ex), ex)
+                }
             }
             result
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Throwable) {
+            SigaaLoginResult.Error(formatStageError("vinculo", ex), ex)
         } finally {
             _isSyncing.value = false
         }
@@ -176,8 +203,10 @@ class SigaaRepository(
             val portal = PortalParser.parse(response.body)
             runSyncAndNotify(portal)
             SigaaLoginResult.Success(portal = portal, portalHtml = response.body)
-        } catch (ex: Exception) {
-            SigaaLoginResult.Error(ex.message ?: "Falha ao importar sessão da WebView.", ex)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Throwable) {
+            SigaaLoginResult.Error(formatStageError("webview", ex), ex)
         } finally {
             _isSyncing.value = false
         }
@@ -235,11 +264,16 @@ class SigaaRepository(
 
     private suspend fun runSyncAndNotify(portal: SigaaPortalData): SigaaSyncOutcome {
         val outcome = syncEngine.syncFromPortal(portal)
-        val prefs = appPreferences.current()
-        notifier.notifyChanges(outcome.changes, prefs)
+        runCatching {
+            val prefs = appPreferences.current()
+            notifier.notifyChanges(outcome.changes, prefs)
+        }
         runCatching { onDataChanged() }
         return outcome
     }
+
+    private fun formatStageError(stage: String, ex: Throwable): String =
+        "Falha na etapa [$stage] (${ex.javaClass.simpleName}): ${ex.message?.take(140) ?: "sem detalhes"}"
 
     private suspend fun recordSyncError(attemptAtMillis: Long, message: String) {
         val existing = dao.getSyncMeta()

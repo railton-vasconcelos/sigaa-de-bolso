@@ -1,6 +1,7 @@
 package dev.facilita.sigaadebolso.data.sigaa
 
 import dev.facilita.sigaadebolso.data.sigaa.parsers.PortalParser
+import kotlinx.coroutines.CancellationException
 import org.jsoup.Jsoup
 import java.io.IOException
 import java.net.ConnectException
@@ -104,12 +105,22 @@ class SigaaLoginFlow(
             val postTarget = action ?: DEFAULT_LOGIN_ACTION
             val authResponse = client.postForm(postTarget, formFields, includeViewState = true)
             interpretAuthenticatedResponse(authResponse, preferredBondIndex)
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: SigaaSecurityException) {
             SigaaLoginResult.Error(ex.message ?: "Host externo bloqueado por segurança.", ex)
         } catch (ex: IOException) {
             SigaaLoginResult.Error(describeNetworkError(ex), ex)
         } catch (ex: Exception) {
-            SigaaLoginResult.Error("Erro inesperado no login do SIGAA.", ex)
+            SigaaLoginResult.Error(
+                "Erro inesperado no login do SIGAA (${ex.javaClass.simpleName}: ${ex.message?.take(120) ?: "sem detalhes"}).",
+                ex,
+            )
+        } catch (ex: Throwable) {
+            SigaaLoginResult.Error(
+                "Erro interno no login (${ex.javaClass.simpleName}): ${ex.message?.take(120) ?: "sem detalhes"}",
+                ex,
+            )
         }
     }
 
@@ -124,12 +135,22 @@ class SigaaLoginFlow(
                 else -> return SigaaLoginResult.Error("Vínculo sem ação/link válido.")
             }
             interpretAuthenticatedResponse(response, preferredBondIndex = null)
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: SigaaSecurityException) {
             SigaaLoginResult.Error(ex.message ?: "Host externo bloqueado por segurança.", ex)
         } catch (ex: IOException) {
             SigaaLoginResult.Error(describeNetworkError(ex), ex)
         } catch (ex: Exception) {
-            SigaaLoginResult.Error("Erro ao selecionar vínculo.", ex)
+            SigaaLoginResult.Error(
+                "Erro ao selecionar vínculo (${ex.javaClass.simpleName}: ${ex.message?.take(120) ?: "sem detalhes"}).",
+                ex,
+            )
+        } catch (ex: Throwable) {
+            SigaaLoginResult.Error(
+                "Erro interno ao selecionar vínculo (${ex.javaClass.simpleName}): ${ex.message?.take(120) ?: "sem detalhes"}",
+                ex,
+            )
         }
     }
 

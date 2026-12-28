@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import dev.facilita.sigaadebolso.data.local.AppPreferencesState
+import dev.facilita.sigaadebolso.data.local.LastCrashStore
 import dev.facilita.sigaadebolso.data.repository.SyncExecutionResult
 import dev.facilita.sigaadebolso.data.sigaa.SigaaLoginResult
 import dev.facilita.sigaadebolso.di.AppContainer
@@ -43,6 +44,7 @@ import dev.facilita.sigaadebolso.ui.screens.SettingsScreen
 import dev.facilita.sigaadebolso.ui.screens.TimetableScreen
 import dev.facilita.sigaadebolso.ui.theme.InstrumentoThemeTokens
 import dev.facilita.sigaadebolso.widget.WidgetUpdater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +77,7 @@ fun SigaaDeBolsoApp(
     var calendarFeedback by remember { mutableStateOf<String?>(null) }
     var showWebViewUrl by remember { mutableStateOf<String?>(null) }
     var pendingIcsContent by remember { mutableStateOf<String?>(null) }
+    var lastCrashSummary by remember { mutableStateOf(LastCrashStore.read(context)) }
     var hasNotifPermission by remember {
         mutableStateOf(container.localNotifier.hasNotificationPermission())
     }
@@ -187,7 +190,7 @@ fun SigaaDeBolsoApp(
                 syncFeedback = "Turmas atualizadas (${result.portal.courses.size})."
                 screen = AppScreen.Main(MainTab.HOME)
                 if (prefs.syncEnabled) {
-                    SyncScheduler.schedulePeriodic(context, prefs.syncIntervalHours)
+                    runCatching { SyncScheduler.schedulePeriodic(context, prefs.syncIntervalHours) }
                 }
             }
             is SigaaLoginResult.BondSelectionRequired -> {
@@ -272,18 +275,39 @@ fun SigaaDeBolsoApp(
                 LoginScreen(
                     state = loginState,
                     hasOfflineCache = hasOfflineCache,
+                    lastCrashSummary = lastCrashSummary,
+                    onDismissLastCrash = {
+                        LastCrashStore.clear(context)
+                        lastCrashSummary = null
+                    },
                     onLoginSubmit = { user, pass ->
                         loginState = loginState.copy(isLoading = true, errorMessage = null, webViewSuggestedReason = null)
                         scope.launch {
-                            val result = container.repository.loginAndSync(user, pass)
-                            handleLoginResult(result)
+                            try {
+                                val result = container.repository.loginAndSync(user, pass)
+                                handleLoginResult(result)
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (ex: Throwable) {
+                                loginState = LoginUiState(
+                                    errorMessage = "Falha inesperada (${ex.javaClass.simpleName}): ${ex.message?.take(140) ?: "sem detalhes"}",
+                                )
+                            }
                         }
                     },
                     onSelectBond = { bond ->
                         loginState = loginState.copy(isLoading = true, errorMessage = null)
                         scope.launch {
-                            val result = container.repository.selectBondAndSync(bond)
-                            handleLoginResult(result)
+                            try {
+                                val result = container.repository.selectBondAndSync(bond)
+                                handleLoginResult(result)
+                            } catch (ex: CancellationException) {
+                                throw ex
+                            } catch (ex: Throwable) {
+                                loginState = LoginUiState(
+                                    errorMessage = "Falha inesperada (${ex.javaClass.simpleName}): ${ex.message?.take(140) ?: "sem detalhes"}",
+                                )
+                            }
                         }
                     },
                     onCancelBondSelection = {
@@ -454,8 +478,16 @@ fun SigaaDeBolsoApp(
                 showWebViewUrl = null
                 loginState = loginState.copy(isLoading = true, errorMessage = null, webViewSuggestedReason = null)
                 scope.launch {
-                    val result = container.repository.completeWebViewLogin(cookies, url)
-                    handleLoginResult(result)
+                    try {
+                        val result = container.repository.completeWebViewLogin(cookies, url)
+                        handleLoginResult(result)
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Throwable) {
+                        loginState = LoginUiState(
+                            errorMessage = "Falha inesperada (${ex.javaClass.simpleName}): ${ex.message?.take(140) ?: "sem detalhes"}",
+                        )
+                    }
                 }
             },
             onDismiss = {

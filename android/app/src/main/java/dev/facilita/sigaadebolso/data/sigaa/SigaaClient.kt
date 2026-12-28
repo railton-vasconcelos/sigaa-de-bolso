@@ -118,6 +118,9 @@ class SigaaClient(
         var redirects = 0
 
         while (true) {
+            var nextRequest: Request? = null
+            var finalResponse: SigaaHttpResponse? = null
+
             client.newCall(currentRequest).execute().use { response ->
                 val code = response.code
                 val location = response.header("Location")
@@ -151,22 +154,26 @@ class SigaaClient(
                     } else {
                         nextRequestBuilder.get()
                     }
-                    currentRequest = nextRequestBuilder.build()
-                    continue
+                    nextRequest = nextRequestBuilder.build()
+                } else {
+                    val html = response.body?.string().orEmpty()
+                    val extractedViewState = SigaaHtmlUtils.extractViewState(html)
+                    if (!extractedViewState.isNullOrBlank()) {
+                        viewStateRef.set(extractedViewState)
+                    }
+                    finalResponse = SigaaHttpResponse(
+                        statusCode = code,
+                        finalUrl = response.request.url.toString(),
+                        body = html,
+                        viewState = extractedViewState,
+                    )
                 }
-
-                val html = response.body?.string().orEmpty()
-                val extractedViewState = SigaaHtmlUtils.extractViewState(html)
-                if (!extractedViewState.isNullOrBlank()) {
-                    viewStateRef.set(extractedViewState)
-                }
-                return SigaaHttpResponse(
-                    statusCode = code,
-                    finalUrl = response.request.url.toString(),
-                    body = html,
-                    viewState = extractedViewState,
-                )
             }
+
+            if (finalResponse != null) {
+                return finalResponse!!
+            }
+            currentRequest = nextRequest!!
         }
     }
 

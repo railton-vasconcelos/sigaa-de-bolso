@@ -36,3 +36,7 @@ android/local.properties
 *.jks
 *.apk
 *.aab
+
+# Python (scripts locais)
+__pycache__/
+*.py[cod]

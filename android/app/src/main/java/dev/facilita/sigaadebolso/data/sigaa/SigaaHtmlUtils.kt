@@ -145,6 +145,9 @@ object SigaaHtmlUtils {
             if (text.isNotBlank()) return text
         }
         val normalized = normalizeText(doc.body()?.text().orEmpty())
+        if (normalized.contains("aplicativo externo") || normalized.contains("operacao negada")) {
+            return "O SIGAA recusou o envio do formulário (validação de origem/Referer). Tente novamente ou use o navegador isolado."
+        }
         return if (
             normalized.contains("usuario e/ou senha invalidos") ||
             normalized.contains("usuario ou senha invalidos") ||

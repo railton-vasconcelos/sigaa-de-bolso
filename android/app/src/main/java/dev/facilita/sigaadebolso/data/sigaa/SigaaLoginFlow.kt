@@ -99,6 +99,12 @@ class SigaaLoginFlow(
             val (action, hiddenFields) = SigaaHtmlUtils.extractFormActionAndHiddenFields(loginForm)
             val formFields = linkedMapOf<String, String>()
             formFields.putAll(hiddenFields)
+            if (formFields["width"].isNullOrBlank() || formFields["width"] == "0") {
+                formFields["width"] = "1080"
+            }
+            if (formFields["height"].isNullOrBlank() || formFields["height"] == "0") {
+                formFields["height"] = "2400"
+            }
             formFields["user.login"] = username.trim()
             formFields["user.senha"] = password
             formFields.putIfAbsent("entrar", "Entrar")
@@ -175,7 +181,7 @@ class SigaaLoginFlow(
             if (SigaaHtmlUtils.hasCaptcha(doc)) {
                 return handleWebViewFallback(
                     reason = "SIGAA exibiu verificação CAPTCHA após envio do login.",
-                    targetUrl = response.finalUrl,
+                    targetUrl = loginUrl,
                     preferredBondIndex = preferredBondIndex,
                 )
             }
@@ -185,7 +191,7 @@ class SigaaLoginFlow(
             }
             return handleWebViewFallback(
                 reason = "Login HTTP não concluiu — possível mudança no fluxo do SIGAA.",
-                targetUrl = response.finalUrl,
+                targetUrl = loginUrl,
                 preferredBondIndex = preferredBondIndex,
             )
         }

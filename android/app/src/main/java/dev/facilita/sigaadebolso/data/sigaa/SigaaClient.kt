@@ -39,6 +39,7 @@ class SigaaClient(
     private val baseHttpUrl: HttpUrl = config.baseUrl.trimEnd('/').let { "$it/" }.toHttpUrl()
     private val allowedHost: String = baseHttpUrl.host.lowercase()
     private val viewStateRef = AtomicReference<String?>(null)
+    private val lastUrlRef = AtomicReference<String?>(null)
 
     private val client: OkHttpClient = (httpClient ?: OkHttpClient.Builder()
         .connectTimeout(config.connectTimeoutSeconds, TimeUnit.SECONDS)
@@ -57,14 +58,16 @@ class SigaaClient(
 
     suspend fun get(pathOrUrl: String): SigaaHttpResponse = withContext(Dispatchers.IO) {
         val target = resolveSameHostUrl(pathOrUrl)
-        val request = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url(target)
             .header("User-Agent", config.userAgent)
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .header("Accept-Language", "pt-BR,pt;q=0.9")
             .get()
-            .build()
-        executeWithSafeRedirects(request)
+        lastUrlRef.get()?.takeIf { it.isNotBlank() }?.let { referer ->
+            requestBuilder.header("Referer", referer)
+        }
+        executeWithSafeRedirects(requestBuilder.build())
     }
 
     suspend fun postForm(
@@ -89,6 +92,7 @@ class SigaaClient(
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .header("Accept-Language", "pt-BR,pt;q=0.9")
             .header("Origin", "${baseHttpUrl.scheme}://${baseHttpUrl.host}${portSuffix(baseHttpUrl)}")
+            .header("Referer", lastUrlRef.get() ?: baseHttpUrl.toString())
             .post(bodyBuilder.build())
             .build()
         executeWithSafeRedirects(request)
@@ -101,6 +105,7 @@ class SigaaClient(
     fun clearSession() {
         cookieJar.clear()
         viewStateRef.set(null)
+        lastUrlRef.set(null)
     }
 
     fun resolveSameHostUrl(pathOrUrl: String): HttpUrl {
@@ -195,6 +200,7 @@ class SigaaClient(
                         .header("User-Agent", config.userAgent)
                         .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                         .header("Accept-Language", "pt-BR,pt;q=0.9")
+                        .header("Referer", currentRequest.url.toString())
 
                     if (code == 307 || code == 308) {
                         val originalBody = currentRequest.body
@@ -213,9 +219,11 @@ class SigaaClient(
                     if (!extractedViewState.isNullOrBlank()) {
                         viewStateRef.set(extractedViewState)
                     }
+                    val resolvedFinalUrl = response.request.url.toString()
+                    lastUrlRef.set(resolvedFinalUrl)
                     finalResponse = SigaaHttpResponse(
                         statusCode = code,
-                        finalUrl = response.request.url.toString(),
+                        finalUrl = resolvedFinalUrl,
                         body = html,
                         viewState = extractedViewState,
                     )

@@ -68,8 +68,8 @@ class SigaaClientAndLoginTest {
         assertTrue(reqPost.getHeader("Referer")?.endsWith("/sigaa/verTelaLogin.do") == true)
         val postBody = reqPost.body.readUtf8()
         assertTrue(postBody.contains("javax.faces.ViewState=ANON_VIEWSTATE_LOGIN_01"))
-        assertTrue(postBody.contains("width=1080"))
-        assertTrue(postBody.contains("height=2400"))
+        assertTrue(postBody.contains("width=1920"))
+        assertTrue(postBody.contains("height=1080"))
         assertTrue(postBody.contains("user.login=usuario.anon"))
         assertTrue(postBody.contains("user.senha=senha-teste"))
 

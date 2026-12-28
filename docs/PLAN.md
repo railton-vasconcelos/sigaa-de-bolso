@@ -109,4 +109,4 @@
 - [x] `./gradlew testDebugUnitTest lintDebug assembleDebug` verde no GitHub Actions (`52212455298`)
 - [x] Widgets `CourseCardWidget` (por cadeira) e `SemesterOverviewWidget` implementados com testes JVM (`WidgetStateMapperTest`) — validação visual em device real (Dark/Light) pendente
 - [x] Release assinada publicada no GitHub Releases com `SHA256SUMS.txt` (`android-v0.1.0`, run `52213665815`)
-- [x] Banner de download atualizado em `web/src/features/agenda/AgendaPage.tsx` (redeploy do Worker `facilita-agenda` pendente quando `VITE_GOOGLE_CLIENT_ID` estiver disponível)
+- [x] Banner de download atualizado em `web/src/features/agenda/AgendaPage.tsx` e publicado em produção (`https://facilita.dev/agenda/`, Worker `facilita-agenda`)

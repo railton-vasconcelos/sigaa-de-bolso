@@ -69,10 +69,22 @@
 - [x] Cache offline-first via `Room` (`SigaaDatabase`, `SigaaDao`, `CourseEntity`, `CourseSnapshotCodec`) + `SigaaSyncEngine` (com `SigaaCourseMenuExtractor` e tolerância a falha parcial) + `SigaaSyncWorker` (`WorkManager` 6–12h com `NetworkType.CONNECTED` + `BatteryNotLow` + refresh manual) + `ChangeDetector` + `LocalNotifier` (nova nota, nova falta, alerta ≥ 75%/80% do limite, novo arquivo/tarefa) + 6 novas suítes JVM (`ChangeDetectorTest`, `IcsExporterTest`, `UfcCalendarTest`, `SigaaCourseMenuExtractorTest`, `CourseSnapshotCodecTest`, `SigaaSyncEngineTest`) — `.github/workflows/android-ci.yml` verde no run `52211516264` (commit `84ad5ac`: `testDebugUnitTest`, `lintDebug`, `assembleDebug`).
 
 ### Marco 6 — Widgets Glance + Release Pública do APK
-- [ ] `CourseCardWidget` (2×2 / 4×1 redimensionável com `CourseWidgetConfigActivity` para escolher qual cadeira o widget acompanha — permitindo 1 widget por cadeira com nome, bloco/sala, horário, faltas em horas/dias e nota; toque no bloco abre `facilita.dev/bloco`).
-- [ ] `SemesterOverviewWidget` (4×2+ lista rolável com todas as cadeiras, faltas e notas).
-- [ ] **[Ação manual do Railton]** Gerar keystore Android e cadastrar nos GitHub Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`).
-- [ ] Workflow `.github/workflows/android-release.yml` (tags `android-v*` → APK assinado + `SHA256SUMS.txt` no GitHub Releases) + atualizar banner de download em `web/src/features/agenda/AgendaPage.tsx`.
+- [x] `CourseCardWidget` (2×2 / 4×1 redimensionável com `CourseWidgetConfigActivity` para escolher qual cadeira o widget acompanha — permitindo 1 widget por cadeira com nome, código, bloco/sala, próximo horário, faltas em horas/dias e nota; toque no bloco abre `https://facilita.dev/bloco/?q=<bloco>` e toque no card abre direto a turma via `MainActivity.EXTRA_COURSE_KEY`).
+- [x] `SemesterOverviewWidget` (4×2+ lista rolável com todas as cadeiras, faltas em horas/dias, semáforo e notas; toque na linha abre a turma e toque no bloco abre `facilita.dev/bloco`).
+- [x] Atualização automática dos widgets após cada sync, logout, troca de tema/campus ou atualização do calendário (`WidgetUpdater` conectado em `SigaaRepository` / `AppContainer` / `SigaaDeBolsoApp`), receivers/providers registrados no `AndroidManifest.xml` e suíte JVM `WidgetStateMapperTest`.
+- [x] Assinatura condicional `release` em `android/app/build.gradle.kts`, revisão de `android/app/proguard-rules.pro`, workflow `.github/workflows/android-release.yml` (tags `android-v*` → APK assinado + `SHA256SUMS.txt` no GitHub Releases) e banner de download atualizado em `web/src/features/agenda/AgendaPage.tsx` (`https://github.com/railton-vasconcelos/sigaa-de-bolso/releases/latest`). Commit `ae5501a` — `Android CI` verde no run `52212455298` (`testDebugUnitTest`, `lintDebug`, `assembleDebug`) e `CI` web verde no run `52212455297`.
+- [ ] **[Ação manual do Railton antes da primeira tag `android-v*`]** Gerar a keystore Android (guardar fora do repo com backup seguro) e cadastrar os **4 GitHub Secrets** no repositório `railton-vasconcelos/sigaa-de-bolso`:
+  - `ANDROID_KEYSTORE_BASE64` — conteúdo da keystore codificado em base64 (ex.: `base64 -w0 release-keystore.jks`)
+  - `ANDROID_KEY_ALIAS` — alias da chave (ex.: `sigaa-de-bolso`)
+  - `ANDROID_KEYSTORE_PASSWORD` — senha da keystore
+  - `ANDROID_KEY_PASSWORD` — senha da chave privada
+  ```bash
+  keytool -genkeypair -v -keystore release-keystore.jks -storetype PKCS12 \
+    -alias sigaa-de-bolso -keyalg RSA -keysize 4096 -validity 10000
+  # Depois, cadastrar os 4 secrets (ex.: gh secret set ... --repo railton-vasconcelos/sigaa-de-bolso)
+  # E disparar a primeira release pública:
+  git tag android-v0.1.0 && git push origin android-v0.1.0
+  ```
 
 ---
 
@@ -105,7 +117,7 @@
 - [x] Worker `facilita-agenda` publicado e `facilita/docs/catalog.json` atualizado
 
 ### Fase 2 — Android (`android/`)
-- [x] `./gradlew testDebugUnitTest lintDebug assembleDebug` verde no GitHub Actions
-- [ ] Widgets `CourseCardWidget` (por cadeira) e `SemesterOverviewWidget` testados em Dark/Light
-- [ ] Release assinada publicada no GitHub Releases com `SHA256SUMS.txt`
-- [ ] Banner de download atualizado em `facilita.dev/agenda`
+- [x] `./gradlew testDebugUnitTest lintDebug assembleDebug` verde no GitHub Actions (`52212455298`)
+- [x] Widgets `CourseCardWidget` (por cadeira) e `SemesterOverviewWidget` implementados com testes JVM (`WidgetStateMapperTest`) — validação visual em device real (Dark/Light) pendente
+- [ ] Release assinada publicada no GitHub Releases com `SHA256SUMS.txt` (aguardando keystore/secrets + primeira tag `android-v*`)
+- [x] Banner de download atualizado em `web/src/features/agenda/AgendaPage.tsx` (redeploy do Worker `facilita-agenda` quando a primeira release sair)

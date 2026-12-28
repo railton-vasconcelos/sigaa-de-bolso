@@ -26,6 +26,3 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-
-  # Fase 2: adicionar job android-release para build reproduzível do APK
-  # e publicação do checksum SHA-256 diretamente nas GitHub Releases.

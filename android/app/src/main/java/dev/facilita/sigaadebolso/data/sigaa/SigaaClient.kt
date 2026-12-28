@@ -6,10 +6,17 @@ import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
+import java.io.EOFException
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.SSLException
 
 data class SigaaHttpResponse(
     val statusCode: Int,
@@ -36,6 +43,8 @@ class SigaaClient(
     private val client: OkHttpClient = (httpClient ?: OkHttpClient.Builder()
         .connectTimeout(config.connectTimeoutSeconds, TimeUnit.SECONDS)
         .readTimeout(config.readTimeoutSeconds, TimeUnit.SECONDS)
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .retryOnConnectionFailure(true)
         .build())
         .newBuilder()
         .cookieJar(cookieJar)
@@ -110,7 +119,49 @@ class SigaaClient(
                 "Bloqueado acesso fora do host permitido ($allowedHost): ${resolved.host}",
             )
         }
-        return resolved
+        return upgradeSameHostSchemeIfNeeded(resolved)
+    }
+
+    private fun upgradeSameHostSchemeIfNeeded(url: HttpUrl): HttpUrl {
+        if (baseHttpUrl.isHttps &&
+            url.host.equals(allowedHost, ignoreCase = true) &&
+            !url.isHttps &&
+            url.port == 80
+        ) {
+            return url.newBuilder().scheme("https").port(443).build()
+        }
+        return url
+    }
+
+    private fun executeWithTransientRetry(request: Request): Response {
+        val maxAttempts = 1 + config.maxConnectRetries.coerceAtLeast(0)
+        var lastError: IOException? = null
+        for (attempt in 1..maxAttempts) {
+            try {
+                return client.newCall(request).execute()
+            } catch (ex: SSLException) {
+                throw ex
+            } catch (ex: IOException) {
+                val isTransient = ex is SocketTimeoutException ||
+                    ex is ConnectException ||
+                    ex is SocketException ||
+                    ex is EOFException
+                if (!isTransient || attempt >= maxAttempts) {
+                    throw ex
+                }
+                lastError = ex
+                val delayMillis = config.retryBaseDelayMillis * attempt
+                if (delayMillis > 0L) {
+                    try {
+                        Thread.sleep(delayMillis)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw ex
+                    }
+                }
+            }
+        }
+        throw lastError ?: IOException("Falha transitória ao conectar com $allowedHost.")
     }
 
     private fun executeWithSafeRedirects(initialRequest: Request): SigaaHttpResponse {
@@ -121,7 +172,7 @@ class SigaaClient(
             var nextRequest: Request? = null
             var finalResponse: SigaaHttpResponse? = null
 
-            client.newCall(currentRequest).execute().use { response ->
+            executeWithTransientRetry(currentRequest).use { response ->
                 val code = response.code
                 val location = response.header("Location")
                 if (code in REDIRECT_CODES && !location.isNullOrBlank()) {
@@ -129,14 +180,15 @@ class SigaaClient(
                         throw IOException("Limite de redirecionamentos excedido ($redirects).")
                     }
                     redirects += 1
-                    val nextUrl = currentRequest.url.resolve(location)
+                    val resolvedNext = currentRequest.url.resolve(location)
                         ?: throw IOException("Cabeçalho Location inválido: $location")
-                    if (nextUrl.host.lowercase() != allowedHost) {
+                    if (resolvedNext.host.lowercase() != allowedHost) {
                         clearSession()
                         throw SigaaSecurityException(
-                            "Redirecionamento bloqueado para host externo: ${nextUrl.host}",
+                            "Redirecionamento bloqueado para host externo: ${resolvedNext.host}",
                         )
                     }
+                    val nextUrl = upgradeSameHostSchemeIfNeeded(resolvedNext)
                     // Segue padrão HTTP de navegadores: 301/302/303 viram GET para não reenviar senha/form.
                     val nextRequestBuilder = Request.Builder()
                         .url(nextUrl)

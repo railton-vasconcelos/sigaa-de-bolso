@@ -221,7 +221,7 @@ class SigaaRepository(
                 }
             }
         } catch (ex: IOException) {
-            val msg = "Sem conexão com o si3.ufc.br."
+            val msg = SigaaLoginFlow.describeNetworkError(ex)
             recordSyncError(attemptAt, msg)
             SyncExecutionResult.TransientError(msg)
         } catch (ex: Exception) {

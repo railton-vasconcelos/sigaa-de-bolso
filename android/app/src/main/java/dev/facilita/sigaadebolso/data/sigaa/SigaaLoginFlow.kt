@@ -3,6 +3,11 @@ package dev.facilita.sigaadebolso.data.sigaa
 import dev.facilita.sigaadebolso.data.sigaa.parsers.PortalParser
 import org.jsoup.Jsoup
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.net.UnknownServiceException
+import javax.net.ssl.SSLException
 
 sealed interface SigaaWebViewSessionResult {
     data class Authenticated(
@@ -102,7 +107,7 @@ class SigaaLoginFlow(
         } catch (ex: SigaaSecurityException) {
             SigaaLoginResult.Error(ex.message ?: "Host externo bloqueado por segurança.", ex)
         } catch (ex: IOException) {
-            SigaaLoginResult.Error("Falha de conexão com o SIGAA. Verifique sua internet.", ex)
+            SigaaLoginResult.Error(describeNetworkError(ex), ex)
         } catch (ex: Exception) {
             SigaaLoginResult.Error("Erro inesperado no login do SIGAA.", ex)
         }
@@ -122,7 +127,7 @@ class SigaaLoginFlow(
         } catch (ex: SigaaSecurityException) {
             SigaaLoginResult.Error(ex.message ?: "Host externo bloqueado por segurança.", ex)
         } catch (ex: IOException) {
-            SigaaLoginResult.Error("Falha de conexão ao selecionar vínculo.", ex)
+            SigaaLoginResult.Error(describeNetworkError(ex), ex)
         } catch (ex: Exception) {
             SigaaLoginResult.Error("Erro ao selecionar vínculo.", ex)
         }
@@ -208,5 +213,20 @@ class SigaaLoginFlow(
         private const val DEFAULT_LOGIN_ACTION = "logar.do?dispatch=logOn"
         private const val DEFAULT_VINCULOS_ACTION = "vinculos.jsf"
         private const val DEFAULT_PORTAL_ACTION = "portais/discente/discente.jsf"
+
+        internal fun describeNetworkError(ex: IOException): String = when (ex) {
+            is SSLException ->
+                "Erro de certificado/TLS ao conectar ao si3.ufc.br (${ex.javaClass.simpleName}). Tente também entrar pela WebView."
+            is SocketTimeoutException ->
+                "O servidor si3.ufc.br demorou para responder (timeout). Tente novamente em instantes."
+            is UnknownHostException ->
+                "Não foi possível localizar si3.ufc.br (DNS). Verifique sua conexão."
+            is ConnectException ->
+                "O servidor si3.ufc.br recusou ou derrubou a conexão. Tente novamente."
+            is UnknownServiceException ->
+                "Conexão bloqueada pela política de rede (${ex.message ?: "cleartext"})."
+            else ->
+                "Falha de rede com si3.ufc.br (${ex.javaClass.simpleName}: ${ex.message?.take(100) ?: "sem detalhes"})."
+        }
     }
 }

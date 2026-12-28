@@ -6,9 +6,11 @@ package dev.facilita.sigaadebolso.data.sigaa
  */
 data class SigaaConfig(
     val baseUrl: String = DEFAULT_BASE_URL,
-    val connectTimeoutSeconds: Long = 20L,
+    val connectTimeoutSeconds: Long = 10L,
     val readTimeoutSeconds: Long = 30L,
     val maxRedirects: Int = 8,
+    val maxConnectRetries: Int = 2,
+    val retryBaseDelayMillis: Long = 400L,
     val userAgent: String = DEFAULT_USER_AGENT,
 ) {
     companion object {

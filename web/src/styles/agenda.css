@@ -5,45 +5,85 @@
 
 .page-shell {
   width: 100%;
-  max-width: 1120px;
+  max-width: 960px;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-4) var(--space-12);
+  padding: var(--space-8) var(--space-5) var(--space-12);
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
 
-/* Cabeçalho da ferramenta */
+/* Cabeçalho calmo e direto */
 .tool-header {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.tool-header-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 .tool-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-size: clamp(1.65rem, 3.2vw, 2.15rem);
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  color: var(--text);
 }
 
 .tool-subtitle {
   margin: 0;
-  max-width: 68ch;
+  max-width: 66ch;
   color: var(--text-secondary);
-  font-size: 0.975rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
 }
 
-/* Badges */
+/* Abas principais (Web vs APK Android) */
+.mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  gap: var(--space-1);
+}
+
+.mode-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.mode-tab:hover {
+  color: var(--text);
+}
+
+.mode-tab.is-active {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* Badges discretas (usadas no painel pós-importação) */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -54,24 +94,18 @@
   font-weight: 600;
   line-height: 1.25;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-muted);
   color: var(--text-secondary);
 }
 
 .badge-ok {
-  border-color: var(--ok);
+  border-color: var(--border-strong);
   background: var(--ok-soft);
   color: var(--ok);
 }
 
-.badge-warn {
-  border-color: var(--warn);
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
 .badge-accent {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -84,7 +118,7 @@
   justify-content: center;
   text-align: center;
   gap: var(--space-3);
-  padding: var(--space-8) var(--space-6);
+  padding: var(--space-12) var(--space-6);
   background: var(--surface);
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-lg);
@@ -177,7 +211,121 @@
   white-space: nowrap;
 }
 
-/* Barra de configuração e ações após importação */
+/* Faixa discreta convidando para o app Android */
+.bridge-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.bridge-strip p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+/* Painel editorial da aba App Android */
+.apk-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.apk-media {
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.apk-media img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+[data-mode="dark"] .apk-media img {
+  filter: brightness(0.84) contrast(1.04) saturate(0.92);
+}
+
+.apk-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.apk-copy h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.apk-copy p {
+  margin: 0;
+  font-size: 0.925rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.apk-cta-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.apk-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* Lista editorial limpa (divisórias finas, sem caixinhas empilhadas) */
+.apk-facts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.apk-fact-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.apk-fact-row h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.apk-fact-row p {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* Barra de configuração e ações após importação do PDF */
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -200,7 +348,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .date-controls {
@@ -213,7 +361,7 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .field label {
@@ -261,13 +409,13 @@
 }
 
 .status-banner.is-ok {
-  border-color: var(--ok);
+  border-color: var(--border-strong);
   background: var(--ok-soft);
   color: var(--text);
 }
 
 .status-banner.is-warn {
-  border-color: var(--warn);
+  border-color: var(--border-strong);
   background: var(--warn-soft);
   color: var(--text);
 }
@@ -393,7 +541,6 @@
   color: var(--accent);
 }
 
-/* Cores de série sem hex solto (derivadas dos tokens semânticos) */
 .slot-color-0 { --slot-color: var(--accent); }
 .slot-color-1 { --slot-color: var(--route); }
 .slot-color-2 { --slot-color: var(--ok); }
@@ -404,7 +551,7 @@
 /* Lista de disciplinas */
 .course-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: var(--space-3);
 }
 
@@ -453,7 +600,7 @@
   color: var(--text-muted);
 }
 
-/* Lista de feriados e recessos cortados */
+/* Feriados e recessos cortados */
 .holidays-block {
   display: flex;
   flex-direction: column;
@@ -507,77 +654,7 @@
   text-decoration: line-through;
 }
 
-/* Seção & modal de Privacidade e Auditoria */
-.privacy-section {
-  gap: var(--space-4);
-}
-
-.privacy-section-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.privacy-title {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.privacy-subtitle {
-  margin: 4px 0 0;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.privacy-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: var(--space-3);
-}
-
-.privacy-item {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface-muted);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.privacy-item h3 {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.privacy-item p {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-}
-
-.footer-link-btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.footer-link-btn:hover {
-  text-decoration: underline;
-}
-
+/* Modais (APK & Privacidade) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -592,79 +669,138 @@
 
 .modal-dialog {
   width: 100%;
-  max-width: 640px;
-  max-height: 88vh;
-  overflow-y: auto;
+  max-width: 560px;
+  max-height: min(88vh, 680px);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .modal-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--border);
   background: var(--surface-elevated);
+  flex-shrink: 0;
 }
 
-.modal-title-wrap {
+.modal-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modal-header-copy h2 {
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--ok);
-}
-
-.modal-title-wrap h2 {
-  margin: 0;
-  font-size: 1rem;
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--text);
 }
 
+.modal-subtitle {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
 .modal-close {
-  min-width: 40px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
+  flex-shrink: 0;
+}
+
+.modal-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+  flex-shrink: 0;
+}
+
+.modal-tab {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.modal-tab:hover {
+  color: var(--text);
+}
+
+.modal-tab.is-active {
+  background: var(--surface);
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .modal-body {
   padding: var(--space-5);
+  overflow-y: auto;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.privacy-block {
+.modal-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
-.privacy-block h3 {
+.modal-section h3 {
   margin: 0;
-  font-size: 0.925rem;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--text);
 }
 
-.privacy-block p,
-.privacy-block li {
+.modal-section p,
+.modal-section li {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
+  line-height: 1.6;
   color: var(--text-secondary);
 }
 
-.privacy-block ul {
+.modal-section ul,
+.modal-steps {
   margin: 0;
   padding-left: var(--space-5);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+.modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border);
+  background: var(--surface-elevated);
+  flex-shrink: 0;
 }
 
 .privacy-scope {
@@ -677,195 +813,7 @@
   overflow-x: auto;
 }
 
-/* Escolha de modo (Web vs APK Android) */
-.mode-chooser {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.mode-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.mode-card.is-apk {
-  border-color: var(--accent);
-  background: var(--surface-elevated);
-}
-
-.mode-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.mode-card-meta {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.mode-card h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text);
-}
-
-.mode-card p {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.55;
-  color: var(--text-secondary);
-  flex: 1;
-}
-
-.mode-card-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding-top: var(--space-1);
-}
-
-.mode-card-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.mode-card-link:hover {
-  text-decoration: underline;
-}
-
-.modal-title-wrap.is-accent {
-  color: var(--accent);
-}
-
-.modal-close {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-}
-
-.modal-steps {
-  margin: 0;
-  padding-left: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-}
-
-.modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
-
-.modal-footnote {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-/* Callout da Fase 2 (APK Android) */
-.apk-callout {
-  display: grid;
-  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-5);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.apk-callout-media {
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  background: var(--surface-muted);
-}
-
-.apk-callout-media img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-}
-
-[data-mode="dark"] .apk-callout-media img {
-  filter: brightness(0.84) contrast(1.04) saturate(0.92);
-}
-
-.apk-callout-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-width: 68ch;
-}
-
-.apk-callout-copy h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.apk-callout-copy p {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-}
-
-.apk-callout-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-
-@media (max-width: 768px) {
-  .mode-chooser {
-    grid-template-columns: 1fr;
-  }
-
-  .apk-callout {
-    grid-template-columns: 1fr;
-  }
-
-  .mode-card-foot .btn,
-  .apk-callout-actions .btn,
-  .modal-actions .btn {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
-  }
-}
-
-/* Rodapé de transparência */
+/* Rodapé limpo */
 .tool-footer {
   margin-top: var(--space-4);
   padding-top: var(--space-5);
@@ -883,7 +831,20 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
+}
+
+.footer-link-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.footer-link-btn:hover {
+  text-decoration: underline;
 }
 
 /* Animação de loading */
@@ -897,15 +858,50 @@
   }
 }
 
+/* Responsivo mobile */
 @media (max-width: 768px) {
   .page-shell {
-    padding: var(--space-4) var(--space-3) var(--space-8);
-    gap: var(--space-4);
+    padding: var(--space-5) var(--space-4) var(--space-8);
+    gap: var(--space-5);
+  }
+
+  .mode-tab {
+    font-size: 0.85rem;
+    padding: var(--space-2);
+  }
+
+  .dropzone {
+    padding: var(--space-8) var(--space-4);
   }
 
   .dropzone.is-compact {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .bridge-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .apk-panel {
+    grid-template-columns: 1fr;
+    padding: var(--space-4);
+    gap: var(--space-4);
+  }
+
+  .apk-cta-row {
+    align-items: stretch;
+  }
+
+  .apk-meta {
+    text-align: center;
+  }
+
+  .apk-fact-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+    padding: var(--space-4) 0;
   }
 
   .field,
@@ -919,17 +915,39 @@
     min-height: 44px;
   }
 
-  .modal-close {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
   .actions-bar {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .actions-bar .btn {
+  .actions-bar .btn,
+  .bridge-strip .btn,
+  .apk-cta-row .btn,
+  .modal-footer .btn {
     width: 100%;
+  }
+
+  .modal-backdrop {
+    padding: var(--space-3);
+    align-items: flex-end;
+  }
+
+  .modal-dialog {
+    max-height: 90vh;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding: var(--space-4);
+  }
+
+  .modal-footer {
+    flex-direction: column;
+  }
+
+  .tool-footer {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

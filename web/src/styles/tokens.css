@@ -1,6 +1,6 @@
 /* ============================================================================
-   Facilita — Tokens Semânticos (Direção 02. Instrumento)
-   Dark Mode First + Light Mode Fosco (anti-glare)
+   Facilita — Tokens Semânticos (Direção 02. Instrumento · Calibração Editorial)
+   Dark Mode First + Light Mode Fosco (anti-glare), alinhados a facilita.dev
    Geometria: cards 6/8px · inputs/badges 4/6px (999px pills) · botões 12px
    ============================================================================ */
 
@@ -10,44 +10,44 @@
 
   /* Superfícies */
   --bg: #0f1115;
-  --surface: #161920;
-  --surface-elevated: #1e222b;
-  --surface-muted: #12151b;
+  --surface: #161a22;
+  --surface-elevated: #1d222d;
+  --surface-muted: #12161d;
 
   /* Bordas */
-  --border: #282e3a;
-  --border-strong: #3b4454;
+  --border: #262c38;
+  --border-strong: #394151;
 
   /* Texto */
-  --text: #ecedf0;
-  --text-secondary: #c1c7d2;
-  --text-muted: #8f98a8;
+  --text: #e9ecf0;
+  --text-secondary: #a6b0be;
+  --text-muted: #828c9c;
 
-  /* Acentos */
-  --accent: #2ec4b6;
-  --accent-hover: #4ed6c9;
-  --accent-soft: rgba(46, 196, 182, 0.12);
-  --accent-contrast: #071413;
+  /* Acentos sóbrios (sem neon) */
+  --accent: #4eb0a6;
+  --accent-hover: #67c4ba;
+  --accent-soft: rgba(78, 176, 166, 0.12);
+  --accent-contrast: #0d1413;
 
-  --route: #f0a24b;
-  --route-soft: rgba(240, 162, 75, 0.13);
-  --route-border: rgba(240, 162, 75, 0.34);
-  --route-text: #f4ba75;
-  --route-contrast: #120b04;
+  --route: #c98b45;
+  --route-soft: rgba(201, 139, 69, 0.12);
+  --route-border: rgba(201, 139, 69, 0.30);
+  --route-text: #d8a567;
+  --route-contrast: #140e06;
 
   /* Semânticas */
-  --ok: #4cd4a0;
-  --ok-soft: rgba(76, 212, 160, 0.12);
-  --warn: #f2c14e;
-  --warn-soft: rgba(242, 193, 78, 0.13);
-  --danger: #f07178;
-  --danger-soft: rgba(240, 113, 120, 0.13);
+  --ok: #4eb0a6;
+  --ok-soft: rgba(78, 176, 166, 0.12);
+  --warn: #c98b45;
+  --warn-soft: rgba(201, 139, 69, 0.12);
+  --danger: #d8747a;
+  --danger-soft: rgba(216, 116, 122, 0.12);
 
   /* Foco & Logo (Corta Caminho /) */
-  --focus-ring: #68e0d5;
+  --focus-ring: #4eb0a6;
   --logo-path: #5a6578;
-  --logo-slash: #2ec4b6;
-  --logo-node: #f0a24b;
+  --logo-slash: #4eb0a6;
+  --logo-node: #c98b45;
 
   /* Tipografia */
   --font-display: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
@@ -73,57 +73,57 @@
   --radius-pill: 999px;
 
   /* Elevação & Superfícies Translúcidas */
-  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.44);
-  --topbar-bg: rgba(15, 17, 21, 0.9);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.42);
+  --topbar-bg: rgba(15, 17, 21, 0.92);
 }
 
 :root[data-mode="light"] {
   color-scheme: light;
 
   /* Superfícies (fosco / anti-glare — sem branco puro) */
-  --bg: #d2d7de;
-  --surface: #dfe3e9;
-  --surface-elevated: #e7ebf0;
-  --surface-muted: #c6cdd6;
+  --bg: #d8dde4;
+  --surface: #e6eaf0;
+  --surface-elevated: #edf0f5;
+  --surface-muted: #cdd4de;
 
   /* Bordas */
-  --border: #acb5c2;
-  --border-strong: #8591a3;
+  --border: #b5beca;
+  --border-strong: #8f9bad;
 
   /* Texto */
-  --text: #12161f;
-  --text-secondary: #2b3342;
-  --text-muted: #444f61;
+  --text: #131720;
+  --text-secondary: #3e485a;
+  --text-muted: #566175;
 
   /* Acentos */
   --accent: #08665c;
   --accent-hover: #064f48;
-  --accent-soft: rgba(8, 102, 92, 0.13);
-  --accent-contrast: #eaf0f2;
+  --accent-soft: rgba(8, 102, 92, 0.10);
+  --accent-contrast: #e8eff1;
 
   --route: #8e4d08;
-  --route-soft: rgba(142, 77, 8, 0.13);
-  --route-border: rgba(142, 77, 8, 0.3);
+  --route-soft: rgba(142, 77, 8, 0.10);
+  --route-border: rgba(142, 77, 8, 0.28);
   --route-text: #6e3a05;
-  --route-contrast: #eaf0f2;
+  --route-contrast: #e8eff1;
 
   /* Semânticas */
-  --ok: #105c41;
-  --ok-soft: rgba(16, 92, 65, 0.13);
-  --warn: #754b04;
-  --warn-soft: rgba(117, 75, 4, 0.13);
+  --ok: #08665c;
+  --ok-soft: rgba(8, 102, 92, 0.10);
+  --warn: #8e4d08;
+  --warn-soft: rgba(142, 77, 8, 0.10);
   --danger: #9a2630;
-  --danger-soft: rgba(154, 38, 48, 0.13);
+  --danger-soft: rgba(154, 38, 48, 0.10);
 
   /* Foco & Logo (Corta Caminho /) */
   --focus-ring: #08665c;
   --logo-path: #7c8798;
   --logo-slash: #08665c;
-  --logo-node: #b85e08;
+  --logo-node: #8e4d08;
 
   /* Elevação & Superfícies Translúcidas */
-  --shadow-sm: 0 1px 2px rgba(19, 23, 32, 0.08);
-  --shadow-md: 0 8px 22px rgba(19, 23, 32, 0.12);
-  --topbar-bg: rgba(210, 215, 222, 0.94);
+  --shadow-sm: 0 2px 6px rgba(19, 23, 32, 0.06);
+  --shadow-md: 0 12px 30px rgba(19, 23, 32, 0.09);
+  --topbar-bg: rgba(216, 221, 228, 0.92);
 }

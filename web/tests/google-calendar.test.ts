@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildGoogleEventPayload,
   computeCalendarSyncDiff,
@@ -40,7 +40,35 @@ const NIGHT_EVENT: RecurringClassEvent = {
   blocoUrl: 'https://facilita.dev/bloco/?q=919',
 };
 
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    key(index: number) {
+      return [...store.keys()][index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, value);
+    },
+  };
+}
+
 describe('google-calendar', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', createMemoryStorage());
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -103,7 +131,7 @@ describe('google-calendar', () => {
     expect(diffChangedColor.toUpdate).toHaveLength(1);
   });
 
-  it('syncEventsToGoogleCalendar cria agenda dedicada quando ausente e executa POST/PUT/DELETE', async () => {
+  it('syncEventsToGoogleCalendar cria agenda dedicada sem chamar calendarList e salva calendarId local', async () => {
     const calls: Array<{ url: string; method: string; body?: string }> = [];
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -111,9 +139,6 @@ describe('google-calendar', () => {
       const method = init?.method ?? 'GET';
       calls.push({ url, method, body: typeof init?.body === 'string' ? init.body : undefined });
 
-      if (url.endsWith('/users/me/calendarList?minAccessRole=owner')) {
-        return new Response(JSON.stringify({ items: [] }), { status: 200 });
-      }
       if (url.endsWith('/calendars') && method === 'POST') {
         return new Response(JSON.stringify({ id: 'cal-ufc-2026-2', summary: 'UFC — 2026.2' }), {
           status: 200,
@@ -161,6 +186,10 @@ describe('google-calendar', () => {
       updated: 0,
       deleted: 1,
     });
+    expect(calls.some((c) => c.url.includes('/calendarList'))).toBe(false);
+    expect(JSON.parse(globalThis.localStorage.getItem('sigaa-de-bolso:gcal-ids:v1')!)).toEqual({
+      '2026.2': 'cal-ufc-2026-2',
+    });
 
     const postEvent = calls.find(
       (c) => c.url.endsWith('/calendars/cal-ufc-2026-2/events') && c.method === 'POST'
@@ -177,5 +206,75 @@ describe('google-calendar', () => {
     const deleteCall = calls.find((c) => c.method === 'DELETE');
     expect(deleteCall?.url).toContain('/events/evt-old');
     expect(calls.some((c) => c.url.includes('evt-manual'))).toBe(false);
+  });
+
+  it('reutiliza calendarId salvo no localStorage sem recriar agenda', async () => {
+    globalThis.localStorage.setItem(
+      'sigaa-de-bolso:gcal-ids:v1',
+      JSON.stringify({ '2026.2': 'cal-existente' })
+    );
+    const calls: Array<{ url: string; method: string }> = [];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ url, method });
+
+      if (url.endsWith('/calendars/cal-existente') && method === 'GET') {
+        return new Response(JSON.stringify({ id: 'cal-existente', summary: 'UFC — 2026.2' }), {
+          status: 200,
+        });
+      }
+      if (url.includes('/calendars/cal-existente/events?')) {
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ id: 'evt-new' }), { status: 200 });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await syncEventsToGoogleCalendar('token-teste', SEMESTER, [NIGHT_EVENT]);
+    expect(result).toEqual({ calendarName: 'UFC — 2026.2', created: 1, updated: 0, deleted: 0 });
+    expect(calls.some((c) => c.url.includes('/calendarList'))).toBe(false);
+    expect(calls.some((c) => c.url.endsWith('/calendars') && c.method === 'POST')).toBe(false);
+    expect(calls.some((c) => c.url.endsWith('/calendars/cal-existente') && c.method === 'GET')).toBe(
+      true
+    );
+  });
+
+  it('recria agenda e atualiza localStorage quando calendarId antigo retorna 404 ou 403', async () => {
+    globalThis.localStorage.setItem(
+      'sigaa-de-bolso:gcal-ids:v1',
+      JSON.stringify({ '2026.2': 'cal-apagada' })
+    );
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+
+      if (url.endsWith('/calendars/cal-apagada') && method === 'GET') {
+        return new Response(
+          JSON.stringify({ error: { errors: [{ reason: 'notFound' }] } }),
+          { status: 404 }
+        );
+      }
+      if (url.endsWith('/calendars') && method === 'POST') {
+        return new Response(JSON.stringify({ id: 'cal-nova', summary: 'UFC — 2026.2' }), {
+          status: 200,
+        });
+      }
+      if (url.includes('/calendars/cal-nova/events?')) {
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ id: 'evt-new' }), { status: 200 });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await syncEventsToGoogleCalendar('token-teste', SEMESTER, [NIGHT_EVENT]);
+    expect(result).toEqual({ calendarName: 'UFC — 2026.2', created: 1, updated: 0, deleted: 0 });
+    expect(JSON.parse(globalThis.localStorage.getItem('sigaa-de-bolso:gcal-ids:v1')!)).toEqual({
+      '2026.2': 'cal-nova',
+    });
   });
 });

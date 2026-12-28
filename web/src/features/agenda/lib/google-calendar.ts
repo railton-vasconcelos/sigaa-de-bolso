@@ -5,6 +5,71 @@ export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.a
 const GOOGLE_GSI_SRC = 'https://accounts.google.com/gsi/client';
 const GOOGLE_CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
 const SYNC_SOURCE_TAG = 'sigaa-de-bolso';
+const STORED_CALENDAR_IDS_KEY = 'sigaa-de-bolso:gcal-ids:v1';
+
+class GoogleApiError extends Error {
+  readonly status: number;
+  readonly reason: string | null;
+
+  constructor(status: number, reason: string | null, message: string) {
+    super(message);
+    this.name = 'GoogleApiError';
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
+function getSafeStorage(): Storage | null {
+  try {
+    return typeof globalThis.localStorage !== 'undefined' ? globalThis.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredCalendarMap(): Record<string, string> {
+  const storage = getSafeStorage();
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(STORED_CALENDAR_IDS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function readStoredCalendarId(semesterId: string): string | null {
+  const map = readStoredCalendarMap();
+  const id = map[semesterId];
+  return typeof id === 'string' && id.trim().length > 0 ? id : null;
+}
+
+function writeStoredCalendarId(semesterId: string, calendarId: string): void {
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    const map = readStoredCalendarMap();
+    map[semesterId] = calendarId;
+    storage.setItem(STORED_CALENDAR_IDS_KEY, JSON.stringify(map));
+  } catch {
+    // Sem localStorage disponível (modo privado restrito), segue sem persistir o ID.
+  }
+}
+
+function clearStoredCalendarId(semesterId: string): void {
+  const storage = getSafeStorage();
+  if (!storage) return;
+  try {
+    const map = readStoredCalendarMap();
+    if (!(semesterId in map)) return;
+    delete map[semesterId];
+    storage.setItem(STORED_CALENDAR_IDS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignora falha de escrita no storage.
+  }
+}
 
 /**
  * Mapeamento de `colorIndex` (0..5 dos tokens 02. Instrumento) para `colorId` oficial da Google Calendar API v3:
@@ -287,10 +352,33 @@ async function googleFetch<T>(accessToken: string, path: string, init?: RequestI
   });
 
   if (!response.ok) {
-    const details = await response.text().catch(() => '');
-    throw new Error(
-      `Falha ao comunicar com o Google Agenda (HTTP ${response.status}).${details ? ' Tente novamente em instantes.' : ''}`
-    );
+    let reason: string | null = null;
+    try {
+      const text = await response.text();
+      if (text) {
+        const parsed = JSON.parse(text) as {
+          error?: { errors?: Array<{ reason?: string }>; status?: string };
+        };
+        const rawReason = parsed?.error?.errors?.[0]?.reason ?? parsed?.error?.status;
+        if (typeof rawReason === 'string' && rawReason.trim().length > 0) {
+          reason = rawReason.trim();
+        }
+      }
+    } catch {
+      reason = null;
+    }
+
+    let message: string;
+    if (response.status === 403 && reason === 'accessNotConfigured') {
+      message =
+        'A Google Calendar API não está ativada no projeto OAuth configurado. Você ainda pode baixar o arquivo .ics.';
+    } else if (response.status === 403) {
+      message = `Permissão recusada pelo Google Agenda (HTTP 403${reason ? ` · ${reason}` : ''}). Autorize novamente ou baixe o arquivo .ics.`;
+    } else {
+      message = `Falha ao comunicar com o Google Agenda (HTTP ${response.status}${reason ? ` · ${reason}` : ''}). Tente novamente ou baixe o arquivo .ics.`;
+    }
+
+    throw new GoogleApiError(response.status, reason, message);
   }
 
   if (response.status === 204) {
@@ -304,14 +392,26 @@ async function findOrCreateSemesterCalendar(
   semester: SemesterCalendar
 ): Promise<{ id: string; summary: string }> {
   const calendarName = `UFC — ${semester.id}`;
-  const list = await googleFetch<{ items?: Array<{ id: string; summary?: string }> }>(
-    accessToken,
-    '/users/me/calendarList?minAccessRole=owner'
-  );
+  const storedId = readStoredCalendarId(semester.id);
 
-  const existing = list.items?.find((item) => item.summary === calendarName);
-  if (existing) {
-    return { id: existing.id, summary: calendarName };
+  if (storedId) {
+    try {
+      const existing = await googleFetch<{ id: string; summary?: string }>(
+        accessToken,
+        `/calendars/${encodeURIComponent(storedId)}`
+      );
+      return { id: existing.id, summary: existing.summary || calendarName };
+    } catch (err) {
+      const shouldRecreate =
+        err instanceof GoogleApiError &&
+        (err.status === 404 ||
+          err.status === 410 ||
+          (err.status === 403 && err.reason !== 'accessNotConfigured'));
+      if (!shouldRecreate) {
+        throw err;
+      }
+      clearStoredCalendarId(semester.id);
+    }
   }
 
   const created = await googleFetch<{ id: string; summary: string }>(accessToken, '/calendars', {
@@ -323,6 +423,7 @@ async function findOrCreateSemesterCalendar(
     }),
   });
 
+  writeStoredCalendarId(semester.id, created.id);
   return { id: created.id, summary: created.summary };
 }
 

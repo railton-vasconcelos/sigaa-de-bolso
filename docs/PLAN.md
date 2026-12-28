@@ -53,10 +53,10 @@
 - [x] Atualizar `facilita/docs/catalog.json` (`id: 4` → `status: "live"`), `facilita/docs/ROADMAP.md` e `facilita/README.md`.
 
 ### Marco 3 — Fundação Android (`android/`)
-- [ ] Scaffolding Gradle (`gradle/libs.versions.toml`, Kotlin 2.1, Jetpack Compose, Jetpack Glance, Room, DataStore + Tink, OkHttp 4, Jsoup, WorkManager).
-- [ ] `InstrumentoTheme` (Dark `#0F1115`, Light fosco `#D2D7DE`, `IBM Plex Sans` + `IBM Plex Mono`, logo `Corta Caminho /`).
-- [ ] `domain/rules/UfcRules.kt` (paridade 1:1 com `web/src/features/agenda/lib/ufc-rules.ts`) + `NextClassResolver.kt` + testes JVM.
-- [ ] Workflow `.github/workflows/android-ci.yml` (`./gradlew testDebugUnitTest lintDebug assembleDebug`).
+- [x] Scaffolding Gradle (`gradle/libs.versions.toml`, Kotlin 2.1, Jetpack Compose, Jetpack Glance, Room, DataStore + Tink, OkHttp 4, Jsoup, WorkManager).
+- [x] `InstrumentoTheme` (Dark `#0F1115`, Light fosco `#D2D7DE`, `IBM Plex Sans` + `IBM Plex Mono`, logo `Corta Caminho /`).
+- [x] `domain/rules/UfcRules.kt` (paridade 1:1 com `web/src/features/agenda/lib/ufc-rules.ts`) + `NextClassResolver.kt` + testes JVM.
+- [x] Workflow `.github/workflows/android-ci.yml` (`./gradlew testDebugUnitTest lintDebug assembleDebug`).
 
 ### Marco 4 — Cliente SIGAA & Parsers (`si3.ufc.br`)
 - [ ] Script local de anonimização de HTML do SIGAA (remove nome, matrícula, CPF e e-mail).
@@ -105,7 +105,7 @@
 - [x] Worker `facilita-agenda` publicado e `facilita/docs/catalog.json` atualizado
 
 ### Fase 2 — Android (`android/`)
-- [ ] `./gradlew testDebugUnitTest lintDebug assembleDebug` verde no GitHub Actions
+- [x] `./gradlew testDebugUnitTest lintDebug assembleDebug` verde no GitHub Actions
 - [ ] Widgets `CourseCardWidget` (por cadeira) e `SemesterOverviewWidget` testados em Dark/Light
 - [ ] Release assinada publicada no GitHub Releases com `SHA256SUMS.txt`
 - [ ] Banner de download atualizado em `facilita.dev/agenda`

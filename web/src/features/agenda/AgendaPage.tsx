@@ -37,7 +37,12 @@ interface AgendaPageProps {
 const HUB_URL = import.meta.env.VITE_HUB_URL || 'https://facilita.dev';
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 const REPO_URL = 'https://github.com/railton-vasconcelos/sigaa-de-bolso';
+const APK_VERSION = 'v0.1.4';
+const APK_SIZE_LABEL = '10,4 MB';
 const RELEASES_URL = `${REPO_URL}/releases/latest`;
+const APK_DIRECT_DOWNLOAD_URL = `${REPO_URL}/releases/download/android-${APK_VERSION}/sigaa-de-bolso-${APK_VERSION}.apk`;
+const SECURITY_DOC_URL = `${REPO_URL}/blob/main/SECURITY.md`;
+const CARD_IMAGE_URL = `${import.meta.env.BASE_URL}sigaa-de-bolso-card.webp`;
 const GOOGLE_PERMISSIONS_URL = 'https://myaccount.google.com/permissions';
 
 type SyncState =
@@ -88,17 +93,19 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
   const [pngFeedback, setPngFeedback] = useState<string | null>(null);
   const [reminderMinutes, setReminderMinutes] = useState<ReminderMinutes>(15);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [apkModalOpen, setApkModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!privacyOpen) return;
+    if (!privacyOpen && !apkModalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setPrivacyOpen(false);
+        setApkModalOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [privacyOpen]);
+  }, [privacyOpen, apkModalOpen]);
 
   const hasSaturday = parsed?.courses.some((c) => c.slots.some((s) => s.weekday === 7)) ?? false;
   const visibleDays: Weekday[] = hasSaturday ? [2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6];
@@ -190,20 +197,73 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
               <ShieldCheck size={14} aria-hidden="true" />
               100% no navegador
             </span>
+            <span className="badge badge-warn">
+              <AlertCircle size={14} aria-hidden="true" />
+              Projeto independente · Não oficial
+            </span>
           </div>
           <p className="tool-subtitle">
-            Envie o PDF do Atestado de Matrícula da UFC para sincronizar suas aulas no Google Agenda
-            (com corte automático de feriados e link para o bloco), baixar <code className="mono">.ics</code> ou gerar o papel de parede da semana.
+            Sem vínculo com a UFC, STI ou UFRN. Use aqui na Web enviando apenas o PDF do Atestado de Matrícula
+            (sem senha) para sincronizar aulas no Google Agenda, baixar <code className="mono">.ics</code> ou
+            gerar o papel de parede — ou instale o APK Android para acompanhar faltas, notas e widgets.
           </p>
         </header>
 
-        <PdfDropzone
-          status={status}
-          error={error}
-          fileName={fileName}
-          onSelectFile={importPdf}
-          onReset={handleReset}
-        />
+        <section className="mode-chooser" aria-label="Escolha como usar o SIGAA de Bolso">
+          <article className="mode-card">
+            <div className="mode-card-head">
+              <span className="badge badge-ok">Web · Sem senha</span>
+              <span className="mode-card-meta mono">Navegador</span>
+            </div>
+            <h2>Aqui na página, com o PDF</h2>
+            <p>
+              Envie o PDF do Atestado de Matrícula logo abaixo e saia com Google Agenda (sem feriados e recessos
+              da UFC + link do bloco), arquivo <code className="mono">.ics</code> ou papel de parede PNG da semana.
+              Nada é instalado e nenhum arquivo sai do seu aparelho.
+            </p>
+            <div className="mode-card-foot">
+              <a href="#pdf-dropzone-section" className="mode-card-link mono">
+                Enviar PDF logo abaixo ↓
+              </a>
+            </div>
+          </article>
+
+          <article className="mode-card is-apk">
+            <div className="mode-card-head">
+              <span className="badge badge-accent">Android · Completo</span>
+              <span className="mode-card-meta mono">{APK_VERSION} · {APK_SIZE_LABEL}</span>
+            </div>
+            <h2>
+              <Smartphone size={17} aria-hidden="true" />
+              Quer mais completo? APK Android
+            </h2>
+            <p>
+              Conecta direto do celular no <code className="mono">si3.ufc.br</code> (zero servidor nosso) para
+              mostrar turmas, faltas em horas e dias (regra UFC 25%), notas com simulador (média 7,0 / AF 5,0),
+              participantes, alertas locais e widgets nativos na tela inicial.
+            </p>
+            <div className="mode-card-foot">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setApkModalOpen(true)}
+              >
+                <Download size={16} aria-hidden="true" />
+                Baixar APK Android ({APK_VERSION})
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <div id="pdf-dropzone-section">
+          <PdfDropzone
+            status={status}
+            error={error}
+            fileName={fileName}
+            onSelectFile={importPdf}
+            onReset={handleReset}
+          />
+        </div>
 
         {status === 'ready' && parsed && semester && (
           <>
@@ -502,29 +562,43 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
         )}
 
         <section className="apk-callout" aria-label="APK Android (opcional)">
+          <div className="apk-callout-media">
+            <img
+              src={CARD_IMAGE_URL}
+              alt="Ilustração editorial minimalista da grade semanal do SIGAA de Bolso com cartão lateral de widget"
+              loading="lazy"
+            />
+          </div>
           <div className="apk-callout-copy">
             <h2>
               <Smartphone size={18} aria-hidden="true" />
-              APK Android (opcional)
+              APK Android ({APK_VERSION}) · Código aberto
             </h2>
             <p>
               Painel de faltas em horas/dias, simulador UFC (média 7,0 / AF 5,0), widgets nativos na tela
               inicial (<strong>card configurável por cadeira</strong> e <strong>semáforo do semestre</strong>)
-              e alertas locais — conectando direto do celular no <code className="mono">si3.ufc.br</code>, com
-              código aberto e checksum <code className="mono">SHA256SUMS.txt</code>.
+              e alertas locais — conectando direto do celular no <code className="mono">si3.ufc.br</code>, sem
+              servidor intermediário e com checksum <code className="mono">SHA256SUMS.txt</code>.
             </p>
-          </div>
-          <div className="apk-callout-actions">
-            <a
-              href={RELEASES_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-primary"
-            >
-              <Download size={16} aria-hidden="true" />
-              Baixar APK (GitHub Releases)
-              <ExternalLink size={14} aria-hidden="true" />
-            </a>
+            <div className="apk-callout-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setApkModalOpen(true)}
+              >
+                <Download size={16} aria-hidden="true" />
+                Ver termos e baixar APK ({APK_VERSION})
+              </button>
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-secondary"
+              >
+                Auditar código-fonte
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </section>
 
@@ -609,6 +683,155 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
           </div>
         </footer>
       </main>
+
+      {apkModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setApkModalOpen(false);
+          }}
+        >
+          <div
+            className="modal-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="apk-modal-title"
+          >
+            <div className="modal-header">
+              <div className="modal-title-wrap is-accent">
+                <Smartphone size={18} aria-hidden="true" />
+                <h2 id="apk-modal-title">APK Android ({APK_VERSION}) · Como funciona e Termos</h2>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost modal-close"
+                aria-label="Fechar detalhes e termos do APK"
+                onClick={() => setApkModalOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <div className="privacy-block">
+                <h3>1. Projeto independente (não oficial)</h3>
+                <p>
+                  O <strong>SIGAA de Bolso</strong> é um aplicativo gratuito, independente e{' '}
+                  <strong>sem qualquer vínculo oficial com a UFC, STI ou UFRN</strong>. Ele apenas organiza
+                  visualmente as páginas que o próprio <code className="mono">si3.ufc.br</code> entrega à
+                  sessão do estudante — sem copiar código proprietário do SIGAA.
+                </p>
+              </div>
+
+              <div className="privacy-block">
+                <h3>2. O que é e como roda (zero servidor)</h3>
+                <ul>
+                  <li>
+                    <strong>Conexão direta:</strong> seu celular conversa diretamente com{' '}
+                    <code className="mono">https://si3.ufc.br/sigaa/</code> (HTTPS obrigatório,{' '}
+                    <code className="mono">cleartextTrafficPermitted="false"</code>). Não existe servidor
+                    nosso, proxy nem banco na nuvem.
+                  </li>
+                  <li>
+                    <strong>Cofre local no aparelho:</strong> suas credenciais ficam criptografadas apenas
+                    no seu celular com Google Tink (<code className="mono">AES-256-GCM</code>) no Android
+                    Keystore, com <code className="mono">allowBackup="false"</code> (não sobe para backup).
+                  </li>
+                  <li>
+                    <strong>Recursos extras:</strong> faltas em horas e dias (limite UFC 25%), notas e
+                    simulador (média 7,0 / AF 5,0), participantes da turma, alertas locais, exportação{' '}
+                    <code className="mono">.ics</code> e widgets nativos (<strong>Cadeira UFC</strong> e{' '}
+                    <strong>Semáforo do Semestre</strong>), com sincronização respeitosa a cada 6–12h.
+                  </li>
+                </ul>
+              </div>
+
+              <div className="privacy-block">
+                <h3>3. Como constatar que seus dados não são coletados</h3>
+                <ul>
+                  <li>
+                    O código-fonte é aberto (licença MIT) no GitHub, sem analytics, anúncios ou SDKs de
+                    telemetria.
+                  </li>
+                  <li>
+                    Todos os domínios acessados pelo app estão documentados em{' '}
+                    <a href={SECURITY_DOC_URL} target="_blank" rel="noreferrer">
+                      SECURITY.md
+                    </a>
+                    .
+                  </li>
+                  <li>
+                    O APK é compilado publicamente pelo GitHub Actions e acompanha o arquivo{' '}
+                    <code className="mono">SHA256SUMS.txt</code> na release para você conferir o hash de
+                    integridade antes de instalar.
+                  </li>
+                </ul>
+              </div>
+
+              <div className="privacy-block">
+                <h3>4. Como instalar no Android (3 passos)</h3>
+                <ol className="modal-steps">
+                  <li>
+                    Toque em <strong>Baixar APK agora</strong> abaixo (arquivo{' '}
+                    <code className="mono">sigaa-de-bolso-{APK_VERSION}.apk</code>, {APK_SIZE_LABEL}).
+                  </li>
+                  <li>
+                    Ao abrir o arquivo baixado, autorize <em>&ldquo;Instalar apps desconhecidos&rdquo;</em>{' '}
+                    para o navegador ou gerenciador de arquivos.
+                  </li>
+                  <li>
+                    Abra o app e entre com sua conta do SIGAA (ou use o navegador isolado integrado caso o
+                    sistema peça CAPTCHA).
+                  </li>
+                </ol>
+              </div>
+
+              <div className="privacy-block">
+                <h3>5. Termos de uso rápidos</h3>
+                <p>
+                  Ferramenta auxiliar gratuita e sem garantias formais: para prazos, matrículas, notas e
+                  frequências oficiais, confirme sempre diretamente no portal{' '}
+                  <code className="mono">si3.ufc.br</code>. Você é o único responsável pelo uso das suas
+                  credenciais no dispositivo; mudanças no HTML ou segurança do SIGAA podem exigir uma nova
+                  versão do app.
+                </p>
+              </div>
+
+              <div className="modal-actions">
+                <a
+                  href={APK_DIRECT_DOWNLOAD_URL}
+                  className="btn btn-primary"
+                >
+                  <Download size={16} aria-hidden="true" />
+                  Baixar APK agora ({APK_VERSION} · {APK_SIZE_LABEL})
+                </a>
+                <a
+                  href={RELEASES_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-secondary"
+                >
+                  Release &amp; SHA256SUMS.txt
+                  <ExternalLink size={14} aria-hidden="true" />
+                </a>
+              </div>
+
+              <p className="modal-footnote">
+                Quer conferir tudo antes? Leia o{' '}
+                <a href={SECURITY_DOC_URL} target="_blank" rel="noreferrer">
+                  SECURITY.md
+                </a>{' '}
+                ou inspecione o{' '}
+                <a href={REPO_URL} target="_blank" rel="noreferrer">
+                  repositório completo no GitHub
+                </a>
+                .
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {privacyOpen && (
         <div

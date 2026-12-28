@@ -4,6 +4,7 @@ import dev.facilita.sigaadebolso.data.calendar.UfcCalendarRepository
 import dev.facilita.sigaadebolso.data.local.AppPreferences
 import dev.facilita.sigaadebolso.data.local.CourseSnapshotCodec
 import dev.facilita.sigaadebolso.data.local.CredentialVault
+import dev.facilita.sigaadebolso.data.local.LastCrashStore
 import dev.facilita.sigaadebolso.data.local.SigaaCredentials
 import dev.facilita.sigaadebolso.data.local.SigaaDao
 import dev.facilita.sigaadebolso.data.local.SyncMetaEntity
@@ -273,7 +274,7 @@ class SigaaRepository(
     }
 
     private fun formatStageError(stage: String, ex: Throwable): String =
-        "Falha na etapa [$stage] (${ex.javaClass.simpleName}): ${ex.message?.take(140) ?: "sem detalhes"}"
+        "Falha na etapa [$stage]: ${LastCrashStore.formatCrashSummary(ex)}"
 
     private suspend fun recordSyncError(attemptAtMillis: Long, message: String) {
         val existing = dao.getSyncMeta()

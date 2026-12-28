@@ -290,7 +290,7 @@ fun SigaaDeBolsoApp(
                                 throw ex
                             } catch (ex: Throwable) {
                                 loginState = LoginUiState(
-                                    errorMessage = "Falha inesperada (${ex.javaClass.simpleName}): ${ex.message?.take(140) ?: "sem detalhes"}",
+                                    errorMessage = "Falha inesperada: ${LastCrashStore.formatCrashSummary(ex)}",
                                 )
                             }
                         }
@@ -305,7 +305,7 @@ fun SigaaDeBolsoApp(
                                 throw ex
                             } catch (ex: Throwable) {
                                 loginState = LoginUiState(
-                                    errorMessage = "Falha inesperada (${ex.javaClass.simpleName}): ${ex.message?.take(140) ?: "sem detalhes"}",
+                                    errorMessage = "Falha inesperada: ${LastCrashStore.formatCrashSummary(ex)}",
                                 )
                             }
                         }
@@ -485,7 +485,7 @@ fun SigaaDeBolsoApp(
                         throw ex
                     } catch (ex: Throwable) {
                         loginState = LoginUiState(
-                            errorMessage = "Falha inesperada (${ex.javaClass.simpleName}): ${ex.message?.take(140) ?: "sem detalhes"}",
+                            errorMessage = "Falha inesperada: ${LastCrashStore.formatCrashSummary(ex)}",
                         )
                     }
                 }

@@ -21,7 +21,7 @@ object SigaaHtmlUtils {
         RegexOption.IGNORE_CASE,
     )
     private val COMPACT_SIGAA_SCHEDULE_REGEX = Regex("\\b([2-7]+)([MTN])([1-6]+)\\b", RegexOption.IGNORE_CASE)
-    private val JSF_CLJS_REGEX = Regex("jsfcljs\\s*\\([^,]+,\\s*\\{([^}]*)}\\s*,\\s*['\"]([^'\"]*)['\"]\\s*\\)")
+    private val JSF_CLJS_REGEX = Regex("jsfcljs\\s*\\([^,]+,\\s*\\{([^\\}]*)\\}\\s*,\\s*['\"]([^'\"]*)['\"]\\s*\\)")
     private val JSF_CLJS_CSV_REGEX = Regex("jsfcljs\\s*\\([^,]+,\\s*['\"]([^'\"]+)['\"]\\s*,\\s*['\"]([^'\"]*)['\"]\\s*\\)")
     private val JS_KEY_VALUE_REGEX = Regex("['\"]([^'\"]+)['\"]\\s*:\\s*['\"]([^'\"]*)['\"]")
     private val BR_DATE_REGEX = Regex("\\b(\\d{2}/\\d{2}/\\d{4})\\b")

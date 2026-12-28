@@ -1,5 +1,6 @@
 package dev.facilita.sigaadebolso.data.sigaa
 
+import dev.facilita.sigaadebolso.data.local.LastCrashStore
 import dev.facilita.sigaadebolso.data.sigaa.parsers.PortalParser
 import kotlinx.coroutines.CancellationException
 import org.jsoup.Jsoup
@@ -118,7 +119,7 @@ class SigaaLoginFlow(
             )
         } catch (ex: Throwable) {
             SigaaLoginResult.Error(
-                "Erro interno no login (${ex.javaClass.simpleName}): ${ex.message?.take(120) ?: "sem detalhes"}",
+                "Erro interno no login: ${LastCrashStore.formatCrashSummary(ex)}",
                 ex,
             )
         }
@@ -148,7 +149,7 @@ class SigaaLoginFlow(
             )
         } catch (ex: Throwable) {
             SigaaLoginResult.Error(
-                "Erro interno ao selecionar vínculo (${ex.javaClass.simpleName}): ${ex.message?.take(120) ?: "sem detalhes"}",
+                "Erro interno ao selecionar vínculo: ${LastCrashStore.formatCrashSummary(ex)}",
                 ex,
             )
         }

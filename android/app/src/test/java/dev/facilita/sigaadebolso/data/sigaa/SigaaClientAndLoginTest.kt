@@ -244,4 +244,17 @@ class SigaaClientAndLoginTest {
         assertTrue(SigaaLoginFlow.describeNetworkError(ConnectException("refused")).contains("recusou ou derrubou"))
         assertTrue(SigaaLoginFlow.describeNetworkError(UnknownServiceException("CLEARTEXT")).contains("política de rede"))
     }
+
+    @Test
+    fun `extractJsfCljsParams suporta formato objeto JS e formato CSV`() {
+        val objectParams = SigaaHtmlUtils.extractJsfCljsParams(
+            "jsfcljs(document.forms['f'],{'idTurma':'123','form':'f'},'_blank')",
+        )
+        assertEquals(mapOf("idTurma" to "123", "form" to "f"), objectParams)
+
+        val csvParams = SigaaHtmlUtils.extractJsfCljsParams(
+            "jsfcljs(document.forms['f'],'idTurma,123,form,f','_blank')",
+        )
+        assertEquals(mapOf("idTurma" to "123", "form" to "f"), csvParams)
+    }
 }

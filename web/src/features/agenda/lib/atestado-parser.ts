@@ -8,6 +8,74 @@ import {
 
 export const DEFAULT_BLOCO_URL = 'https://facilita.dev/bloco';
 
+export interface PdfTextItemLike {
+  str?: string;
+  transform?: number[];
+  width?: number;
+}
+
+interface PdfToken {
+  x: number;
+  y: number;
+  width: number;
+  raw: string;
+  text: string;
+}
+
+/**
+ * Agrupa itens de texto do pdfjs-dist em linhas por proximidade de coordenada Y
+ * (evitando que diferenças de 0.2 pt entre colunas cruzem fronteiras de arredondamento)
+ * e concatena tokens colados (ex.: acentos separados "C" + "Á" + "LCULO").
+ */
+export function assemblePdfPageLines(
+  items: readonly PdfTextItemLike[],
+  yTolerance: number = 3.0,
+  spaceGapThreshold: number = 1.0
+): string {
+  const tokens: PdfToken[] = [];
+  for (const item of items) {
+    if (!item.str || item.str.trim().length === 0) continue;
+    tokens.push({
+      x: item.transform?.[4] ?? 0,
+      y: item.transform?.[5] ?? 0,
+      width: item.width ?? 0,
+      raw: item.str,
+      text: item.str.trim(),
+    });
+  }
+
+  tokens.sort((a, b) => b.y - a.y || a.x - b.x);
+
+  const rows: Array<{ anchorY: number; tokens: PdfToken[] }> = [];
+  for (const token of tokens) {
+    const current = rows[rows.length - 1];
+    if (current && Math.abs(token.y - current.anchorY) <= yTolerance) {
+      current.tokens.push(token);
+    } else {
+      rows.push({ anchorY: token.y, tokens: [token] });
+    }
+  }
+
+  return rows
+    .map((row) => {
+      const sorted = row.tokens.sort((a, b) => a.x - b.x);
+      let line = sorted[0].text;
+      for (let i = 1; i < sorted.length; i += 1) {
+        const prev = sorted[i - 1];
+        const curr = sorted[i];
+        const gap = curr.x - (prev.x + prev.width);
+        const needsSpace =
+          prev.width <= 0 ||
+          gap > spaceGapThreshold ||
+          /\s$/.test(prev.raw) ||
+          /^\s/.test(curr.raw);
+        line += needsSpace ? ` ${curr.text}` : curr.text;
+      }
+      return line;
+    })
+    .join('\n');
+}
+
 const WEEKDAY_MAP: Record<string, Weekday> = {
   SEG: 2,
   TER: 3,
@@ -115,7 +183,20 @@ export function extractBlockNumber(location: string | undefined): string | null 
 }
 
 export function buildBlocoUrl(blockNumber: string, baseUrl: string = DEFAULT_BLOCO_URL): string {
-  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const trimmed = baseUrl.trim();
+  let resolved = DEFAULT_BLOCO_URL;
+
+  if (trimmed) {
+    try {
+      resolved = /^https?:\/\//i.test(trimmed)
+        ? new URL(trimmed).toString()
+        : new URL(trimmed.startsWith('/') ? trimmed : `/${trimmed}`, DEFAULT_BLOCO_URL).toString();
+    } catch {
+      resolved = DEFAULT_BLOCO_URL;
+    }
+  }
+
+  const cleanBase = resolved.replace(/\/+$/, '');
   return `${cleanBase}/?q=${encodeURIComponent(blockNumber)}`;
 }
 

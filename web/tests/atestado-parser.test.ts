@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assemblePdfPageLines,
   buildBlocoUrl,
   extractBlockNumber,
   parseAtestadoText,
@@ -96,10 +97,22 @@ describe('atestado-parser (formato real UFC)', () => {
     expect(extractBlockNumber('Auditório Central')).toBeNull();
   });
 
-  it('monta URL para o /bloco sem duplicar barras', () => {
+  it('monta URL absoluta para o /bloco sem duplicar barras e normaliza caminhos relativos', () => {
     expect(buildBlocoUrl('919', 'https://facilita.dev/bloco/')).toBe(
       'https://facilita.dev/bloco/?q=919'
     );
+    expect(buildBlocoUrl('919', '/bloco')).toBe('https://facilita.dev/bloco/?q=919');
+    expect(buildBlocoUrl('919', '/bloco/')).toBe('https://facilita.dev/bloco/?q=919');
+    expect(buildBlocoUrl('919', '')).toBe('https://facilita.dev/bloco/?q=919');
+  });
+
+  it('parseAtestadoText normaliza blocoBaseUrl relativa sem falhar no Zod', () => {
+    const parsed = parseAtestadoText(SAMPLE_ATESTADO_MERGED_ROWS, { blocoBaseUrl: '/bloco' });
+    expect(parsed.courses.map((c) => c.blocoUrl)).toEqual([
+      'https://facilita.dev/bloco/?q=919',
+      'https://facilita.dev/bloco/?q=924',
+      'https://facilita.dev/bloco/?q=924',
+    ]);
   });
 
   it.each([
@@ -159,6 +172,39 @@ describe('atestado-parser (formato real UFC)', () => {
     expect(parsed.courses[2].slots.map((s) => `${s.weekday}:${s.startTime}-${s.endTime}`)).toEqual([
       '3:16:00-18:00',
       '5:16:00-18:00',
+    ]);
+  });
+
+  it('assemblePdfPageLines agrupa colunas desalinhadas em Y e recompõe acentos separados', () => {
+    const text = assemblePdfPageLines([
+      // Linha com diferença de 0.2 pt cruzando múltiplo de 2.5 (488.8 vs 488.6 vs 487.8)
+      { str: 'TER 16:00-18:00', transform: [1, 0, 0, 1, 444.7, 488.8], width: 50.6 },
+      { str: 'CD0527 - INTRODU', transform: [1, 0, 0, 1, 66.1, 488.6], width: 71.3 },
+      { str: 'ÇÃ', transform: [1, 0, 0, 1, 137.4, 488.6], width: 10.8 },
+      { str: 'O', transform: [1, 0, 0, 1, 148.2, 488.6], width: 5.6 },
+      { str: ' ', transform: [1, 0, 0, 1, 153.8, 488.6], width: 4.2 },
+      { str: 'À', transform: [1, 0, 0, 1, 155.8, 488.6], width: 5.5 },
+      { str: ' ', transform: [1, 0, 0, 1, 161.3, 488.6], width: 4.2 },
+      { str: 'ASTROF', transform: [1, 0, 0, 1, 163.3, 488.6], width: 30.9 },
+      { str: 'Í', transform: [1, 0, 0, 1, 194.3, 488.6], width: 2.4 },
+      { str: 'SICA', transform: [1, 0, 0, 1, 196.6, 488.6], width: 18.3 },
+      { str: 'MATRICULADO', transform: [1, 0, 0, 1, 338.6, 487.8], width: 55.5 },
+      // Linha seguinte (9 pt abaixo)
+      { str: 'QUI 16:00-18:00', transform: [1, 0, 0, 1, 445.3, 479.6], width: 50.6 },
+      // Linha com gap > 1.0 entre Tipo: e DISCIPLINA
+      { str: 'Tipo:', transform: [1, 0, 0, 1, 66.1, 470.6], width: 15.0 },
+      { str: 'DISCIPLINA', transform: [1, 0, 0, 1, 82.7, 470.6], width: 34.4 },
+      // Linha com acento separado em CB0535
+      { str: 'CB0535 - C', transform: [1, 0, 0, 1, 66.1, 590.7], width: 41.9 },
+      { str: 'Á', transform: [1, 0, 0, 1, 108.0, 590.7], width: 5.5 },
+      { str: 'LCULO', transform: [1, 0, 0, 1, 113.5, 590.7], width: 25.0 },
+    ]);
+
+    expect(text.split('\n')).toEqual([
+      'CB0535 - CÁLCULO',
+      'CD0527 - INTRODUÇÃO À ASTROFÍSICA MATRICULADO TER 16:00-18:00',
+      'QUI 16:00-18:00',
+      'Tipo: DISCIPLINA',
     ]);
   });
 

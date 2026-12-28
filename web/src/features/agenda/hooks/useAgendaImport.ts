@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { parseAtestadoText } from '../lib/atestado-parser';
+import { ZodError } from 'zod';
+import {
+  assemblePdfPageLines,
+  parseAtestadoText,
+  type PdfTextItemLike,
+} from '../lib/atestado-parser';
 import {
   buildRecurringEvents,
   getActiveExclusionsInWindow,
@@ -8,11 +13,6 @@ import {
 import type { ParsedAtestado, SemesterCalendar } from '../lib/types';
 
 export type ImportStatus = 'idle' | 'loading' | 'error' | 'ready';
-
-interface TextItemLike {
-  str?: string;
-  transform?: number[];
-}
 
 async function extractTextFromPdfFile(file: File): Promise<string> {
   const pdfjs = await import('pdfjs-dist');
@@ -30,29 +30,7 @@ async function extractTextFromPdfFile(file: File): Promise<string> {
   for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
     const page = await pdf.getPage(pageNum);
     const content = await page.getTextContent();
-
-    const rows = new Map<number, Array<{ x: number; text: string }>>();
-    for (const rawItem of content.items) {
-      const item = rawItem as TextItemLike;
-      if (!item.str || !item.str.trim()) continue;
-
-      const x = item.transform?.[4] ?? 0;
-      const y = Math.round((item.transform?.[5] ?? 0) / 2.5) * 2.5;
-      const row = rows.get(y) ?? [];
-      row.push({ x, text: item.str.trim() });
-      rows.set(y, row);
-    }
-
-    const sortedRows = [...rows.entries()]
-      .sort((a, b) => b[0] - a[0])
-      .map(([, items]) =>
-        items
-          .sort((a, b) => a.x - b.x)
-          .map((it) => it.text)
-          .join(' ')
-      );
-
-    pageTexts.push(sortedRows.join('\n'));
+    pageTexts.push(assemblePdfPageLines(content.items as PdfTextItemLike[]));
   }
 
   return pageTexts.join('\n');
@@ -105,9 +83,11 @@ export function useAgendaImport() {
         setDisabledExclusionIds(new Set());
         setStatus('error');
         setError(
-          err instanceof Error
-            ? err.message
-            : 'Não foi possível ler este PDF. Confira se é o Atestado de Matrícula original do SIGAA.'
+          err instanceof ZodError
+            ? 'Encontramos dados em formato inesperado ao validar este PDF. Confira se o arquivo é o Atestado de Matrícula original do SIGAA.'
+            : err instanceof Error
+              ? err.message
+              : 'Não foi possível ler este PDF. Confira se é o Atestado de Matrícula original do SIGAA.'
         );
       }
     },

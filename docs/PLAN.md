@@ -48,7 +48,7 @@
 
 ### Marco 2 — Publicação Web (`facilita.dev/agenda`) & Integração no Hub
 - [x] Criar repositório público `railton-vasconcelos/sigaa-de-bolso` no GitHub e validar CI verde (`.github/workflows/ci.yml`).
-- [ ] **[Ação manual do Railton]** Criar OAuth Client ID Web na Google Cloud Console (origem `https://facilita.dev`, escopo restrito `calendar.app.created`) e fornecer `VITE_GOOGLE_CLIENT_ID`.
+- [x] **[Ação manual do Railton]** Criar OAuth Client ID Web na Google Cloud Console (origem `https://facilita.dev`, escopo restrito `calendar.app.created`) e fornecer `VITE_GOOGLE_CLIENT_ID`.
 - [x] Publicar Cloudflare Worker `facilita-agenda` (`VITE_BASE_PATH=/agenda/ VITE_HUB_URL=/ VITE_BLOCO_URL=/bloco npm run build && npx cf deploy ./dist`).
 - [x] Atualizar `facilita/docs/catalog.json` (`id: 4` → `status: "live"`), `facilita/docs/ROADMAP.md` e `facilita/README.md`.
 

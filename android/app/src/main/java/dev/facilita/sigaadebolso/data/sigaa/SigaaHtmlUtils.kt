@@ -101,19 +101,23 @@ object SigaaHtmlUtils {
     }
 
     fun isLoginPage(doc: Document, url: String? = null): Boolean {
-        if (url != null && url.contains("verTelaLogin.do", ignoreCase = true)) return true
-        return doc.selectFirst("input[name=user.login]") != null &&
+        if (doc.selectFirst("#turmas-portal") != null) return false
+        val hasLoginFields = doc.selectFirst("input[name=user.login]") != null &&
             doc.selectFirst("input[name=user.senha]") != null
+        if (hasLoginFields) return true
+        return url != null && url.contains("verTelaLogin.do", ignoreCase = true) && hasCaptcha(doc)
     }
 
     fun isBondSelectionPage(doc: Document, url: String? = null): Boolean {
-        if (url != null && url.contains("vinculos.jsf", ignoreCase = true)) return true
+        // Em JSF (POST -> forward), a URL pode continuar em vinculos.jsf mesmo após renderizar o portal.
+        if (doc.selectFirst("#turmas-portal") != null) return false
         val normalized = normalizeText(doc.body()?.text().orEmpty())
         val hasBondTitle = normalized.contains("escolha o vinculo") ||
             normalized.contains("selecione o vinculo") ||
             normalized.contains("meus vinculos")
         val hasBondTable = doc.selectFirst("table.listagem a, form[action*=vinculo], a[href*=vinculo]") != null
-        return hasBondTitle && hasBondTable
+        if (hasBondTitle && hasBondTable) return true
+        return url != null && url.contains("vinculos.jsf", ignoreCase = true) && hasBondTable
     }
 
     fun detectLoginError(doc: Document): String? {

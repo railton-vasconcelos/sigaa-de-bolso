@@ -96,6 +96,62 @@ class AnonymizeSigaaHtmlTest(unittest.TestCase):
             self.assertNotIn("123.456.789-00", output)
             self.assertNotIn("ABCDEF123456", output)
 
+    def test_masks_real_ufc_sigaa_patterns(self) -> None:
+        raw_ufc = """
+        <div id="info-usuario">
+          <div class="nome_vinculo_deslogar_unidade_periodo">
+            <div class="nome_usuario"><p>PEDRO ALVES COSTA</p></div>
+            <div class="info_unidade"><p>CENTRO DE CIENCIAS (11.00.01.21)</p></div>
+          </div>
+        </div>
+        <a onclick="jsfcljs(document.forms['formAva'],'formAva:arq,formAva:arq,id,123456,key,8b9331995e5be6196a6d65b7f9ce2e9a','_blank')">pdf</a>
+        <table class="participantes">
+          <tr class="odd">
+            <td><strong><a href="https://www.si3.ufc.br/site/prof.real">PROF REAL DA SILVA</a></strong></td>
+            <td><a onclick="Mensagem.show(1, 'prof.real');">msg</a></td>
+          </tr>
+          <tr class="even">
+            <td>
+              <strong>ALUNO REAL SOUZA <a href="#" onclick="A4J.AJAX.Submit('f',event,{'parameters':{'idPessoa':987654}})">p</a></strong>
+              Matrícula: <em>601294</em>
+              E-mail: <em>aluno.real@alu.ufc.br</em>
+            </td>
+          </tr>
+        </table>
+        <table class="tabelaRelatorio">
+          <thead><tr><th>Matrícula</th><th>Nome</th><th>Unid. 1</th></tr></thead>
+          <tbody>
+            <tr class="linhaPar">
+              <td>601294</td>
+              <td>PEDRO ALVES COSTA</td>
+              <td>4,0</td>
+            </tr>
+          </tbody>
+        </table>
+        """
+        sanitized, stats = SigaaHtmlAnonymizer().anonymize(raw_ufc)
+        for leaked in [
+            "PEDRO ALVES COSTA",
+            "CENTRO DE CIENCIAS",
+            "8b9331995e5be6196a6d65b7f9ce2e9a",
+            "prof.real",
+            "PROF REAL DA SILVA",
+            "ALUNO REAL SOUZA",
+            "987654",
+            "601294",
+            "aluno.real@alu.ufc.br",
+        ]:
+            self.assertNotIn(leaked, sanitized, f"Padrão real UFC vazou: {leaked}")
+
+        self.assertIn(",key,ANON_KEY", sanitized)
+        self.assertIn("https://www.si3.ufc.br/site/docente.anon", sanitized)
+        self.assertIn("Mensagem.show(1, 'usuario.anon')", sanitized)
+        self.assertIn("'idPessoa':0", sanitized)
+        self.assertIn("DOCENTE EXEMPLO 01", sanitized)
+        self.assertIn("UNIDADE EXEMPLO - CAMPUS EXEMPLO", sanitized)
+        self.assertGreaterEqual(stats.get("person_name", 0), 4)
+        self.assertGreaterEqual(stats.get("registration", 0), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

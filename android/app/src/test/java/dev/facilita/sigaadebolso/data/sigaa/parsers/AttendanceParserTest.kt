@@ -54,4 +54,23 @@ class AttendanceParserTest {
         assertEquals(2, report.allowance?.remainingMeetings)
         assertEquals(TrafficLightStatus.WARN, report.allowance?.status)
     }
+
+    @Test
+    fun `parseia mapa de frequencias real UFC 2 colunas e infere carga horaria e encontro`() {
+        val report = AttendanceParser.parse(TestFixtures.load("ufc_real_attendance.html"))
+
+        assertEquals(4, report.entries.size)
+        assertEquals(AttendanceStatus.PRESENT, report.entries[0].status)
+        assertEquals(0, report.entries[0].absencesCount)
+        assertEquals(AttendanceStatus.ABSENT, report.entries[1].status)
+        assertEquals(2, report.entries[1].absencesCount)
+
+        assertEquals(18.0, report.totalAbsencesHours, 0.001)
+        assertEquals(24.0, report.maxAbsencesHours ?: -1.0, 0.001)
+        assertEquals(96.0, report.workloadHours ?: -1.0, 0.001)
+        assertEquals(2.0, report.hoursPerMeeting ?: -1.0, 0.001)
+        assertEquals(6.0, report.allowance?.remainingHours ?: -1.0, 0.001)
+        assertEquals(3, report.allowance?.remainingMeetings)
+        assertEquals(TrafficLightStatus.WARN, report.allowance?.status)
+    }
 }

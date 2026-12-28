@@ -46,4 +46,19 @@ class GradesParserTest {
         assertEquals(5.5, report.neededResult?.currentAverage ?: -1.0, 0.001)
         assertEquals(4.5, report.neededResult?.neededForFinal ?: -1.0, 0.001)
     }
+
+    @Test
+    fun `parseia tabelaRelatorio real UFC ignorando caption generico`() {
+        val report = GradesParser.parse(TestFixtures.load("ufc_real_grades.html"))
+
+        assertEquals("CB0535 - CÁLCULO II - Turma: 08 (2026.2) - ABERTA", report.courseName)
+        assertEquals(3, report.items.size)
+        assertEquals(4.0, report.items[0].score ?: -1.0, 0.001)
+        assertEquals(0.0, report.items[1].score ?: -1.0, 0.001)
+        assertEquals(0.0, report.items[2].score ?: -1.0, 0.001)
+        assertNull(report.finalExamScore)
+        assertEquals(1.3, report.reportedAverage ?: -1.0, 0.001)
+        assertEquals(18, report.absences)
+        assertEquals("REP", report.situation)
+    }
 }

@@ -22,6 +22,7 @@ object SigaaHtmlUtils {
     )
     private val COMPACT_SIGAA_SCHEDULE_REGEX = Regex("\\b([2-7]+)([MTN])([1-6]+)\\b", RegexOption.IGNORE_CASE)
     private val JSF_CLJS_REGEX = Regex("jsfcljs\\s*\\([^,]+,\\s*\\{([^}]*)}\\s*,\\s*['\"]([^'\"]*)['\"]\\s*\\)")
+    private val JSF_CLJS_CSV_REGEX = Regex("jsfcljs\\s*\\([^,]+,\\s*['\"]([^'\"]+)['\"]\\s*,\\s*['\"]([^'\"]*)['\"]\\s*\\)")
     private val JS_KEY_VALUE_REGEX = Regex("['\"]([^'\"]+)['\"]\\s*:\\s*['\"]([^'\"]*)['\"]")
     private val BR_DATE_REGEX = Regex("\\b(\\d{2}/\\d{2}/\\d{4})\\b")
     private val BR_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy")
@@ -69,15 +70,32 @@ object SigaaHtmlUtils {
     }
 
     /**
-     * Extrai mapa de parâmetros JSF embutidos em onclick="jsfcljs(form, {'k':'v',...}, 'target')".
+     * Extrai mapa de parâmetros JSF embutidos em:
+     * - objeto JS: onclick="jsfcljs(form, {'k':'v',...}, 'target')"
+     * - string CSV (JSF 1.2 Sun RI usado no si3.ufc.br): onclick="jsfcljs(document.forms['f'], 'k1,v1,k2,v2', '_blank')"
      */
     fun extractJsfCljsParams(onclick: String?): Map<String, String> {
         if (onclick.isNullOrBlank()) return emptyMap()
-        val match = JSF_CLJS_REGEX.find(onclick) ?: return emptyMap()
-        val mapBody = match.groupValues[1]
+        val mapMatch = JSF_CLJS_REGEX.find(onclick)
+        if (mapMatch != null) {
+            val mapBody = mapMatch.groupValues[1]
+            val params = linkedMapOf<String, String>()
+            for (pair in JS_KEY_VALUE_REGEX.findAll(mapBody)) {
+                params[pair.groupValues[1]] = pair.groupValues[2]
+            }
+            return params
+        }
+        val csvMatch = JSF_CLJS_CSV_REGEX.find(onclick) ?: return emptyMap()
+        val parts = csvMatch.groupValues[1].split(",")
         val params = linkedMapOf<String, String>()
-        for (pair in JS_KEY_VALUE_REGEX.findAll(mapBody)) {
-            params[pair.groupValues[1]] = pair.groupValues[2]
+        var i = 0
+        while (i + 1 < parts.size) {
+            val key = parts[i].trim()
+            val value = parts[i + 1].trim()
+            if (key.isNotEmpty()) {
+                params[key] = value
+            }
+            i += 2
         }
         return params
     }

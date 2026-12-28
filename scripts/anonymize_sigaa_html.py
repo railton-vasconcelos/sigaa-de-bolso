@@ -52,17 +52,21 @@ SENSITIVE_HIDDEN_INPUT_RE = re.compile(
 SENSITIVE_QUERY_PARAM_RE = re.compile(
     r"(?i)((?:&amp;|[?&;'\"]\s*)(?:jsessionid|javax\.faces\.ViewState|csrf|csrf_token|token|ticket|chave|autenticacao|hash|idFoto|idPessoa|idDiscente|idUsuario|idServidor|idDocente|cpf|matricula|siape|login|email)\s*=\s*)([^&'\"<>\s}]+)"
 )
-# Pares JSF em chamadas jsfcljs(..., {'chave':'valor', ...})
+# Pares JSF em chamadas jsfcljs(..., {'chave':'valor', ...}) ou CSV jsfcljs(form, 'k,v,key,<hex>', '_blank')
 JSF_MAP_SENSITIVE_PAIR_RE = re.compile(
     r"(?i)(['\"](?:javax\.faces\.ViewState|idFoto|idPessoa|idDiscente|idUsuario|idServidor|idDocente|cpf|matricula|siape|token|chave|ticket)['\"]\s*:\s*['\"])([^'\"]+)(['\"])"
 )
+JSF_CSV_KEY_RE = re.compile(r"(?i)(,\s*key\s*,\s*)([0-9a-f]{16,})")
+ID_PESSOA_NUM_RE = re.compile(r"(?i)(['\"]idPessoa['\"]\s*:\s*)(\d+)")
+MENSAGEM_SHOW_RE = re.compile(r"(?i)(Mensagem\.show\(\s*\d+\s*,\s*['\"])([^'\"]+)(['\"]\s*\))")
+DOCENTE_SITE_URL_RE = re.compile(r"(?i)(https?://(?:www\.)?si3\.ufc\.br/site/)([A-Za-z0-9._\-]+)")
 
 # Fotos de perfil do SIGAA
 VER_FOTO_RE = re.compile(r"(?i)(src\s*=\s*[\"'])(?:https?://[^\"']+)?/sigaa/verFoto[^\"']*([\"'])")
 
-# Campos rotulados no HTML clássico do SIGAA (tabela ou <strong>Rótulo:</strong> valor)
+# Campos rotulados no HTML clássico do SIGAA (tabela, <strong>Rótulo:</strong> valor ou Rótulo: <em>valor</em>)
 LABELED_ID_RE = re.compile(
-    r"(?is)((?:matr[ií]cula|siape|c[oó]digo\s+de\s+acesso)\s*:?\s*(?:</(?:th|td|strong|b|span|label)>\s*(?:<(?:td|span|div|dd)[^>]*>\s*)*)?)\b(\d{5,12})\b"
+    r"(?is)((?:matr[ií]cula|siape|c[oó]digo\s+de\s+acesso)\s*:?\s*(?:</(?:th|td|strong|b|span|label)>\s*)?(?:<(?:em|td|span|div|dd|b|strong)[^>]*>\s*)*)\b(\d{5,12})\b"
 )
 LABELED_USER_RE = re.compile(
     r"(?is)((?:usu[aá]rio|login)\s*:?\s*(?:</(?:th|td|strong|b|span|label)>\s*(?:<(?:td|span|div|dd)[^>]*>\s*)*)?)([A-Za-z][A-Za-z0-9._\-]{2,31})"
@@ -71,7 +75,7 @@ LABELED_PERSON_RE = re.compile(
     r"(?is)((?:discente|aluno\(a\)?|alun[oa]|docente|professor\(a\)?|orientador\(a\)?|coordenador\(a\)?|nome(?:\s+completo)?)\s*:?\s*</(?:th|td|strong|b|span|label)>\s*(?:<(?:td|span|div|dd|a|p)[^>]*>\s*)*)([^<\n\r]{3,100})"
 )
 
-# Cabeçalho de usuário logado (#info-usuario ... p.usuario span)
+# Cabeçalho de usuário logado (#info-usuario clássico e layout real UFC)
 INFO_USUARIO_BLOCK_RE = re.compile(
     r"(?is)(<div\b[^>]*id\s*=\s*[\"']info-usuario[\"'][^>]*>)(.*?)(</div>)"
 )
@@ -79,13 +83,35 @@ USUARIO_P_SPAN_RE = re.compile(
     r"(?is)(<p\b[^>]*class\s*=\s*[\"'][^\"']*usuario[^\"']*[\"'][^>]*>.*?<span[^>]*>)(.*?)(</span>)"
 )
 USUARIO_UNIT_RE = re.compile(r"(?is)(<p\b[^>]*class\s*=\s*[\"'][^\"']*unidade[^\"']*[\"'][^>]*>)(.*?)(</p>)")
+UFC_NOME_USUARIO_DIV_RE = re.compile(
+    r"(?is)(<div\b[^>]*class\s*=\s*[\"'][^\"']*\bnome_usuario\b[^\"']*[\"'][^>]*>\s*<p[^>]*>)(.*?)(</p>)"
+)
+UFC_INFO_UNIDADE_DIV_RE = re.compile(
+    r"(?is)(<div\b[^>]*class\s*=\s*[\"'][^\"']*\binfo_unidade\b[^\"']*[\"'][^>]*>\s*<p[^>]*>)(.*?)(</p>)"
+)
 
-# Células de nome em tabelas de participantes
+# Células e cabeçalhos de participantes (incluindo table.participantes real da UFC)
 PARTICIPANT_CELL_NAME_RE = re.compile(
     r"(?is)(<td\b[^>]*class\s*=\s*[\"'][^\"']*(?:nome|participante|discente|docente)[^\"']*[\"'][^>]*>\s*(?:<strong>|<b>)?\s*)([^<\n\r]{3,100})"
 )
 PARTICIPANT_STRONG_HEADER_RE = re.compile(
     r"(?is)(<tr\b[^>]*class\s*=\s*[\"'][^\"']*(?:linhaPar|linhaImpar|par|impar|participante)[^\"']*[\"'][^>]*>.*?<td\b[^>]*>\s*(?:<img[^>]*>\s*)?(?:<strong>|<b>)\s*)([^<\n\r]{3,100})(\s*</(?:strong|b)>)"
+)
+PARTICIPANTES_TABLE_RE = re.compile(
+    r"(?is)(<table\b[^>]*class\s*=\s*[\"'][^\"']*\bparticipantes\b[^\"']*[\"'][^>]*>)(.*?)(</table>)"
+)
+STRONG_LINK_NAME_RE = re.compile(
+    r"(?is)(<strong>\s*<a\b[^>]*>)(.*?)(</a>\s*</strong>)"
+)
+STRONG_TEXT_BEFORE_LINK_RE = re.compile(
+    r"(?is)(<strong>\s*)([^<]{3,100}?)(\s*<a\b)"
+)
+# Tabela de notas (table.tabelaRelatorio) — 1ª td = matrícula, 2ª td = nome
+TABELA_RELATORIO_RE = re.compile(
+    r"(?is)(<table\b[^>]*class\s*=\s*[\"'][^\"']*\btabelaRelatorio\b[^\"']*[\"'][^>]*>.*?<tbody>)(.*?)(</tbody>)"
+)
+TR_FIRST_TWO_TDS_RE = re.compile(
+    r"(?is)(<tr\b[^>]*>\s*<td\b[^>]*>\s*)([^<]+?)(\s*</td>\s*<td\b[^>]*>\s*)([^<]+?)(\s*</td>)"
 )
 
 # Bloco de senha (caso alguém salve a tela com autofill value)
@@ -289,6 +315,35 @@ class SigaaHtmlAnonymizer:
 
         result = JSF_MAP_SENSITIVE_PAIR_RE.sub(replace_jsf_pair, result)
 
+        # 7b. Padrões reais UFC: jsfcljs CSV (,key,<hex>), idPessoa numérico, Mensagem.show e /site/<docente>
+        result, c = JSF_CSV_KEY_RE.subn(r"\1ANON_KEY", result)
+        stats["sensitive_param"] += c
+
+        def replace_id_pessoa_num(match: re.Match[str]) -> str:
+            if match.group(2) == "0":
+                return match.group(0)
+            stats["sensitive_param"] += 1
+            return f"{match.group(1)}0"
+
+        result = ID_PESSOA_NUM_RE.sub(replace_id_pessoa_num, result)
+
+        def replace_mensagem_show(match: re.Match[str]) -> str:
+            raw_user = match.group(2)
+            if raw_user.startswith("usuario.anon"):
+                return match.group(0)
+            stats["username"] += 1
+            return f"{match.group(1)}usuario.anon{match.group(3)}"
+
+        result = MENSAGEM_SHOW_RE.sub(replace_mensagem_show, result)
+
+        def replace_docente_site(match: re.Match[str]) -> str:
+            if match.group(2).lower() == "docente.anon":
+                return match.group(0)
+            stats["username"] += 1
+            return f"{match.group(1)}docente.anon"
+
+        result = DOCENTE_SITE_URL_RE.sub(replace_docente_site, result)
+
         # 8. Fotos de perfil (/sigaa/verFoto?...)
         result, c = VER_FOTO_RE.subn(r"\1/sigaa/img/no_picture.png\2", result)
         stats["photo_url"] += c
@@ -337,6 +392,19 @@ class SigaaHtmlAnonymizer:
             return f"{opening}{inner}{closing}"
 
         result = INFO_USUARIO_BLOCK_RE.sub(replace_info_usuario, result)
+
+        # 12b. Cabeçalho #info-usuario no layout real UFC (.nome_usuario p e .info_unidade p)
+        def replace_ufc_nome_usuario(m: re.Match[str]) -> str:
+            raw_name = m.group(2).strip()
+            if _looks_like_placeholder(raw_name):
+                return m.group(0)
+            stats["person_name"] += 1
+            return f"{m.group(1)}{next_person(raw_name, is_teacher=False)}{m.group(3)}"
+
+        result = UFC_NOME_USUARIO_DIV_RE.sub(replace_ufc_nome_usuario, result)
+        result, c_ufc_unit = UFC_INFO_UNIDADE_DIV_RE.subn(r"\1UNIDADE EXEMPLO - CAMPUS EXEMPLO\3", result)
+        if c_ufc_unit:
+            stats["unit_header"] += c_ufc_unit
 
         # 13. Matrícula / SIAPE rotulados
         def replace_reg(match: re.Match[str]) -> str:
@@ -390,6 +458,52 @@ class SigaaHtmlAnonymizer:
             return f"{prefix}{next_person(value, is_teacher=False)}{suffix}"
 
         result = PARTICIPANT_STRONG_HEADER_RE.sub(replace_participant_strong, result)
+
+        # 16b. table.participantes real da UFC (docentes em <strong><a>NOME</a></strong> e alunos em <strong>NOME <a...)
+        def replace_participantes_table(t_match: re.Match[str]) -> str:
+            opening, body, closing = t_match.group(1), t_match.group(2), t_match.group(3)
+
+            def replace_teacher_link(m: re.Match[str]) -> str:
+                raw_name = m.group(2).strip()
+                if _looks_like_placeholder(raw_name):
+                    return m.group(0)
+                stats["person_name"] += 1
+                return f"{m.group(1)}{next_person(raw_name, is_teacher=True)}{m.group(3)}"
+
+            def replace_student_before_link(m: re.Match[str]) -> str:
+                raw_name = m.group(2).strip()
+                if _looks_like_placeholder(raw_name):
+                    return m.group(0)
+                stats["person_name"] += 1
+                return f"{m.group(1)}{next_person(raw_name, is_teacher=False)}{m.group(3)}"
+
+            body = STRONG_LINK_NAME_RE.sub(replace_teacher_link, body)
+            body = STRONG_TEXT_BEFORE_LINK_RE.sub(replace_student_before_link, body)
+            return f"{opening}{body}{closing}"
+
+        result = PARTICIPANTES_TABLE_RE.sub(replace_participantes_table, result)
+
+        # 17. table.tabelaRelatorio (Ver Notas): 1ª td numérica = matrícula, 2ª td = nome do aluno
+        def replace_tabela_relatorio(t_match: re.Match[str]) -> str:
+            opening, tbody, closing = t_match.group(1), t_match.group(2), t_match.group(3)
+
+            def replace_row(r_match: re.Match[str]) -> str:
+                p1, col1, p2, col2, p3 = r_match.groups()
+                new_col1 = col1
+                new_col2 = col2
+                c1_strip = col1.strip()
+                c2_strip = col2.strip()
+                if re.fullmatch(r"\d{5,12}", c1_strip) and not re.fullmatch(r"0+\d{2}", c1_strip):
+                    new_col1 = next_registration(c1_strip)
+                    stats["registration"] += 1
+                if c2_strip and not _looks_like_placeholder(c2_strip) and not re.fullmatch(r"[\d.,\s\-]+", c2_strip):
+                    new_col2 = next_person(c2_strip, is_teacher=False)
+                    stats["person_name"] += 1
+                return f"{p1}{new_col1}{p2}{new_col2}{p3}"
+
+            return f"{opening}{TR_FIRST_TWO_TDS_RE.sub(replace_row, tbody)}{closing}"
+
+        result = TABELA_RELATORIO_RE.sub(replace_tabela_relatorio, result)
 
         # Remove zeros do dicionário
         return result, {k: v for k, v in sorted(stats.items()) if v > 0}

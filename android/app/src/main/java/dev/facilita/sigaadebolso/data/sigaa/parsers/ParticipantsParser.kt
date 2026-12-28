@@ -16,6 +16,7 @@ object ParticipantsParser {
     private val REGISTRATION_REGEX = Regex("(?:matr[ií]cula|siape)\\s*:?\\s*([A-Za-z0-9\\-]+)", RegexOption.IGNORE_CASE)
     private val EMAIL_REGEX = Regex("e-?mail\\s*:?\\s*([^\\s,;]+@[^\\s,;]+)", RegexOption.IGNORE_CASE)
     private val USERNAME_REGEX = Regex("usu[aá]rio\\s*:?\\s*([A-Za-z0-9._\\-]+)", RegexOption.IGNORE_CASE)
+    private val IMG_USERNAME_REGEX = Regex("usu[aá]rio\\s+([A-Za-z0-9._\\-]+)", RegexOption.IGNORE_CASE)
     private val COURSE_REGEX = Regex("curso\\s*:?\\s*([^|\\n\\r]+)", RegexOption.IGNORE_CASE)
 
     fun parse(html: String): SigaaParticipantsReport {
@@ -24,11 +25,15 @@ object ParticipantsParser {
         val assistants = mutableListOf<SigaaParticipant>()
         val students = mutableListOf<SigaaParticipant>()
 
-        // Estratégia 1: tabelas com cabeçalho de seção (caption/thead/th) separando Docente/Monitor/Discente
+        // Estratégia 1: tabelas com cabeçalho de seção (fieldset > legend, caption, thead, th)
         val tables = doc.select("table.participantes, table.listagem")
         if (tables.isNotEmpty()) {
             for (table in tables) {
-                val sectionRole = detectRoleFromHeader(table.selectFirst("caption, thead")?.text().orEmpty())
+                val legendText = table.closest("fieldset")?.selectFirst("legend")?.text().orEmpty()
+                val headerSource = listOf(legendText, table.selectFirst("caption, thead")?.text().orEmpty())
+                    .firstOrNull { it.isNotBlank() }
+                    .orEmpty()
+                val sectionRole = detectRoleFromHeader(headerSource)
                 var currentRole = sectionRole ?: ParticipantRole.STUDENT
 
                 for (row in table.select("tr")) {
@@ -38,8 +43,10 @@ object ParticipantsParser {
                         continue
                     }
 
-                    val participant = parseParticipantRow(row, currentRole) ?: continue
-                    addByRole(participant, teachers, assistants, students)
+                    val rowParticipants = parseParticipantsFromRow(row, currentRole)
+                    for (participant in rowParticipants) {
+                        addByRole(participant, teachers, assistants, students)
+                    }
                 }
             }
         }
@@ -67,6 +74,79 @@ object ParticipantsParser {
             else -> null
         }
     }
+
+    private fun parseParticipantsFromRow(row: Element, defaultRole: ParticipantRole): List<SigaaParticipant> {
+        val cells = row.select("td")
+        if (cells.isEmpty()) return emptyList()
+
+        // Layout real do si3.ufc.br: até 2 participantes lado a lado na mesma <tr>.
+        val infoCells = cells.filter { td ->
+            val text = SigaaHtmlUtils.cleanText(td.text())
+            if (text.isBlank()) return@filter false
+            td.selectFirst("strong, b, .nome") != null ||
+                text.contains("Matrícula:", ignoreCase = true) ||
+                text.contains("Curso:", ignoreCase = true) ||
+                text.contains("Departamento:", ignoreCase = true) ||
+                text.contains("E-mail:", ignoreCase = true)
+        }
+
+        if (infoCells.isNotEmpty()) {
+            return infoCells.mapNotNull { parseParticipantCell(it, defaultRole) }
+        }
+
+        return listOfNotNull(parseParticipantRow(row, defaultRole))
+    }
+
+    private fun parseParticipantCell(infoCell: Element, defaultRole: ParticipantRole): SigaaParticipant? {
+        val nameEl = infoCell.selectFirst("strong, b, .nome")
+        val nameCandidate = nameEl?.let { el ->
+            SigaaHtmlUtils.cleanText(el.ownText())
+                .ifBlank { SigaaHtmlUtils.cleanText(el.selectFirst("a")?.text()) }
+                .ifBlank { SigaaHtmlUtils.cleanText(el.text()) }
+        }?.takeIf { it.isNotBlank() }
+            ?: SigaaHtmlUtils.cleanText(infoCell.ownText())
+                .ifBlank { SigaaHtmlUtils.cleanText(infoCell.text()).lineSequence().firstOrNull().orEmpty() }
+
+        val cleanName = stripInlineLabels(nameCandidate)
+        if (cleanName.isBlank()) return null
+
+        val combinedText = infoCell.html()
+            .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
+            .let { Jsoup.parse(it).text() }
+        val lineText = SigaaHtmlUtils.cleanText(infoCell.text())
+
+        val registration = REGISTRATION_REGEX.find(combinedText)?.groupValues?.get(1)
+            ?: REGISTRATION_REGEX.find(lineText)?.groupValues?.get(1)
+        val email = EMAIL_REGEX.find(combinedText)?.groupValues?.get(1)
+            ?: infoCell.selectFirst("a[href^=mailto:]")?.attr("href")?.removePrefix("mailto:")?.trim()
+                ?.takeIf { it.isNotBlank() }
+        val username = infoCell.selectFirst("img[title*=Usuário], img[title*=Usuario]")
+            ?.attr("title")
+            ?.let { IMG_USERNAME_REGEX.find(it)?.groupValues?.get(1) }
+            ?: USERNAME_REGEX.find(combinedText)?.groupValues?.get(1)
+            ?: USERNAME_REGEX.find(lineText)?.groupValues?.get(1)
+        val course = cleanCourseField(COURSE_REGEX.find(combinedText)?.groupValues?.get(1))
+
+        return SigaaParticipant(
+            name = cleanName,
+            role = defaultRole,
+            registration = registration,
+            email = email,
+            course = course,
+            username = username,
+        )
+    }
+
+    private fun cleanCourseField(raw: String?): String? =
+        raw?.substringBefore("Departamento")
+            ?.substringBefore("Formação")
+            ?.substringBefore("Turma(s)")
+            ?.substringBefore("Usuário")
+            ?.substringBefore("Matrícula")
+            ?.substringBefore("SIAPE")
+            ?.substringBefore("E-mail")
+            ?.let(SigaaHtmlUtils::cleanText)
+            ?.takeIf { it.isNotBlank() }
 
     private fun parseParticipantRow(row: Element, defaultRole: ParticipantRole): SigaaParticipant? {
         val cells = row.select("td")
@@ -97,15 +177,12 @@ object ParticipantsParser {
         val email = EMAIL_REGEX.find(combinedText)?.groupValues?.get(1)
             ?: row.selectFirst("a[href^=mailto:]")?.attr("href")?.removePrefix("mailto:")?.trim()
                 ?.takeIf { it.isNotBlank() }
-        val username = USERNAME_REGEX.find(combinedText)?.groupValues?.get(1)
+        val username = row.selectFirst("img[title*=Usuário], img[title*=Usuario]")
+            ?.attr("title")
+            ?.let { IMG_USERNAME_REGEX.find(it)?.groupValues?.get(1) }
+            ?: USERNAME_REGEX.find(combinedText)?.groupValues?.get(1)
             ?: USERNAME_REGEX.find(lineText)?.groupValues?.get(1)
-        val course = COURSE_REGEX.find(combinedText)?.groupValues?.get(1)
-            ?.substringBefore("Usuário")
-            ?.substringBefore("Matrícula")
-            ?.substringBefore("SIAPE")
-            ?.substringBefore("E-mail")
-            ?.let(SigaaHtmlUtils::cleanText)
-            ?.takeIf { it.isNotBlank() }
+        val course = cleanCourseField(COURSE_REGEX.find(combinedText)?.groupValues?.get(1))
 
         return SigaaParticipant(
             name = cleanName,

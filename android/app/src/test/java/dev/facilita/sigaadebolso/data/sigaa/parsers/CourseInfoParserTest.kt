@@ -31,4 +31,22 @@ class CourseInfoParserTest {
         assertEquals(CourseMaterialType.ASSIGNMENT, info.topics[1].materials[0].type)
         assertEquals("701", info.topics[1].materials[0].downloadParams["idTarefa"])
     }
+
+    @Test
+    fun `extrai topicos e arquivos jsfcljs CSV no layout real UFC`() {
+        val info = CourseInfoParser.parse(TestFixtures.load("ufc_real_course_info.html"))
+
+        assertEquals("CB0535", info.code)
+        assertEquals("CÁLCULO II", info.name)
+        assertEquals(2, info.topics.size)
+        assertEquals("(10/08/2026 - 10/08/2026)", info.topics[0].period)
+        assertEquals("Integral definida", info.topics[0].title)
+        assertEquals(1, info.topics[0].materials.size)
+
+        val file = info.topics[0].materials[0]
+        assertEquals(CourseMaterialType.FILE, file.type)
+        assertEquals("aula_1_integral.pdf", file.title)
+        assertEquals("501001", file.downloadParams["id"])
+        assertEquals("ANON_KEY", file.downloadParams["key"])
+    }
 }

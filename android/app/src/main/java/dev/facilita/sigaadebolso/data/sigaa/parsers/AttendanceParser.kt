@@ -23,7 +23,7 @@ object AttendanceParser {
         RegexOption.IGNORE_CASE,
     )
     private val MAX_ABSENCES_REGEX = Regex(
-        "(?:m[aá]ximo\\s+de\\s+faltas|limite\\s+de\\s+faltas)\\s*:?\\s*(\\d+(?:[.,]\\d+)?)\\s*h?",
+        "(?:m[aá]ximo\\s+de\\s+faltas(?:\\s+permitid[oa]s?)?|limite\\s+de\\s+faltas)\\s*:?\\s*(\\d+(?:[.,]\\d+)?)\\s*h?",
         RegexOption.IGNORE_CASE,
     )
     private val TOTAL_ABSENCES_REGEX = Regex(
@@ -61,10 +61,21 @@ object AttendanceParser {
             ?.let(SigaaHtmlUtils::parseBrazilianDouble)
 
         val totalAbsencesHours = totalFromSummary ?: totalFromEntries
-        val allowance = if (workloadHours != null && workloadHours > 0 && hoursPerMeeting != null && hoursPerMeeting > 0) {
+
+        val resolvedWorkloadHours = workloadHours ?: explicitMaxAbsences?.takeIf { it > 0 }?.let { it * 4.0 }
+        val resolvedHoursPerMeeting = hoursPerMeeting ?: entries
+            .map { it.absencesCount }
+            .filter { it > 0 }
+            .minOrNull()
+            ?.toDouble()
+
+        val allowance = if (
+            resolvedWorkloadHours != null && resolvedWorkloadHours > 0 &&
+            resolvedHoursPerMeeting != null && resolvedHoursPerMeeting > 0
+        ) {
             UfcRules.calculateAttendanceAllowance(
-                workloadHours = workloadHours,
-                hoursPerMeeting = hoursPerMeeting,
+                workloadHours = resolvedWorkloadHours,
+                hoursPerMeeting = resolvedHoursPerMeeting,
                 currentAbsencesHours = totalAbsencesHours,
             )
         } else {
@@ -74,8 +85,8 @@ object AttendanceParser {
         val maxAbsencesHours = explicitMaxAbsences ?: allowance?.maxAbsencesHours
 
         return SigaaAttendanceReport(
-            workloadHours = workloadHours,
-            hoursPerMeeting = hoursPerMeeting,
+            workloadHours = resolvedWorkloadHours,
+            hoursPerMeeting = resolvedHoursPerMeeting,
             totalAbsencesHours = totalAbsencesHours,
             maxAbsencesHours = maxAbsencesHours,
             entries = entries,
@@ -111,10 +122,12 @@ object AttendanceParser {
                 ?.let(SigaaHtmlUtils::normalizeText)
                 .orEmpty()
 
-            val absencesRaw = absencesCol.takeIf { it >= 0 }
-                ?.let { cells.getOrNull(it)?.text() }
-                ?.let(SigaaHtmlUtils::cleanText)
-                .orEmpty()
+            val absencesRaw = if (absencesCol >= 0) {
+                cells.getOrNull(absencesCol)?.text()?.let(SigaaHtmlUtils::cleanText).orEmpty()
+            } else {
+                // Layout real de 2 colunas do si3.ufc.br: Data | Situação (ex.: "2 Falta(s)").
+                statusRaw
+            }
 
             val parsedAbsences = INTEGER_REGEX.find(absencesRaw)?.groupValues?.get(1)?.toIntOrNull()
             val status = resolveStatus(statusRaw, parsedAbsences)

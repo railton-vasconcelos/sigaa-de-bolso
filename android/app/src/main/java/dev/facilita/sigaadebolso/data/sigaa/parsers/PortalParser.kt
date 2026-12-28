@@ -121,6 +121,8 @@ object PortalParser {
 
     private fun extractSemester(doc: Document): String? {
         val candidates = listOf(
+            doc.selectFirst("#info-usuario .periodo .negrito")?.text(),
+            doc.selectFirst("#info-usuario .periodo")?.text(),
             doc.selectFirst(".periodo-atual")?.text(),
             doc.selectFirst("#turmas-portal caption, #turmas-portal h4, #turmas-portal h3")?.text(),
             doc.selectFirst("#info-usuario")?.text(),
@@ -135,8 +137,13 @@ object PortalParser {
     }
 
     private fun extractCourses(doc: Document, semester: String?): List<SigaaCourseSummary> {
-        val container = doc.selectFirst("#turmas-portal") ?: doc
-        val rows = container.select("table tr")
+        val portalContainers = doc.select("#turmas-portal")
+        // Quando há #turmas-portal na página (mesmo vazio com <p class="vazio">), não cair em #participantes (Comunidades Virtuais).
+        val rows = if (portalContainers.isNotEmpty()) {
+            portalContainers.select("table tr")
+        } else {
+            doc.select("table tr")
+        }
         val courses = mutableListOf<SigaaCourseSummary>()
 
         for (row in rows) {

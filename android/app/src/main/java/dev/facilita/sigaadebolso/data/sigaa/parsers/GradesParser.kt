@@ -23,9 +23,11 @@ object GradesParser {
             ?: doc.selectFirst("table.listagem")
             ?: return SigaaGradesReport()
 
-        val courseName = table.selectFirst("caption")?.let { SigaaHtmlUtils.cleanText(it.text()) }
-            ?.takeIf { it.isNotBlank() }
-            ?: doc.selectFirst("#nomeTurma, h2, h3")?.let { SigaaHtmlUtils.cleanText(it.text()) }
+        val genericCaptions = setOf("alunos matriculados", "notas", "notas da turma")
+        val captionCandidate = table.selectFirst("caption")?.let { SigaaHtmlUtils.cleanText(it.text()) }
+            ?.takeIf { it.isNotBlank() && SigaaHtmlUtils.normalizeText(it) !in genericCaptions }
+        val courseName = captionCandidate
+            ?: doc.selectFirst("#nomeTurma, h3, h2")?.let { SigaaHtmlUtils.cleanText(it.text()) }
                 ?.takeIf { it.isNotBlank() }
 
         val headerRow = table.selectFirst("thead tr") ?: table.selectFirst("tr") ?: return SigaaGradesReport(courseName = courseName)
@@ -54,8 +56,19 @@ object GradesParser {
 
             when {
                 isMetaColumn(normHeader) -> continue
-                normHeader.contains("situacao") || normHeader.contains("resultado") -> {
+                normHeader == "sit." || normHeader == "sit" || normHeader.contains("situacao") -> {
                     situation = cellValue?.takeIf { it.isNotBlank() && it != "--" && it != "-" }
+                }
+                normHeader == "resultado" -> {
+                    val numericResult = SigaaHtmlUtils.parseBrazilianDouble(cellValue)
+                    if (numericResult != null) {
+                        reportedAverage = numericResult
+                        if (finalExamScore != null) {
+                            finalAverage = numericResult
+                        }
+                    } else {
+                        situation = cellValue?.takeIf { it.isNotBlank() && it != "--" && it != "-" }
+                    }
                 }
                 normHeader.contains("falta") -> {
                     absences = cellValue?.let { INT_REGEX.find(it)?.groupValues?.get(1)?.toIntOrNull() }
@@ -63,7 +76,8 @@ object GradesParser {
                 normHeader.contains("media final") || normHeader == "mf" -> {
                     finalAverage = SigaaHtmlUtils.parseBrazilianDouble(cellValue)
                 }
-                normHeader == "af" ||
+                normHeader == "nota final" ||
+                    normHeader == "af" ||
                     normHeader.contains("avaliacao final") ||
                     normHeader.contains("rec.") ||
                     normHeader.contains("recuperacao") ||

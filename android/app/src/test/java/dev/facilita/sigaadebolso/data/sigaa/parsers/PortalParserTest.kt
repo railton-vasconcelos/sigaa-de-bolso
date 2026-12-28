@@ -51,4 +51,12 @@ class PortalParserTest {
         assertEquals("101", bonds[0].formParams["idVinculo"])
         assertEquals("202", bonds[1].formParams["idVinculo"])
     }
+
+    @Test
+    fun `extrai semestre real UFC e ignora comunidades virtuais quando turmas-portal esta vazio`() {
+        val portal = PortalParser.parse(TestFixtures.load("ufc_real_portal_empty.html"))
+
+        assertEquals("2026.2", portal.semester)
+        assertEquals(0, portal.courses.size)
+    }
 }

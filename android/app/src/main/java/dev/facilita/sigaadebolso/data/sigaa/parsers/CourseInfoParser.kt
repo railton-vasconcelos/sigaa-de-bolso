@@ -47,7 +47,10 @@ object CourseInfoParser {
 
         val match = COURSE_HEADER_REGEX.find(rawHeader)
         return if (match != null) {
-            match.groupValues[1].uppercase() to SigaaHtmlUtils.cleanText(match.groupValues[2])
+            val cleanedName = SigaaHtmlUtils.cleanText(match.groupValues[2])
+                .replace(Regex("\\s*\\(\\d{4}\\.[12]\\s*[-–]\\s*T\\.?[A-Z0-9]+\\)\\s*$", RegexOption.IGNORE_CASE), "")
+                .trim()
+            match.groupValues[1].uppercase() to cleanedName
         } else {
             null to rawHeader
         }
@@ -131,7 +134,7 @@ object CourseInfoParser {
 
     private fun extractMaterialsFromTopic(topicEl: Element, topicTitle: String): List<SigaaCourseMaterial> {
         val materials = mutableListOf<SigaaCourseMaterial>()
-        val links = topicEl.select(".materiais a, ul.arquivos a, .item a, a[onclick*=jsfcljs], a[href]")
+        val links = topicEl.select(".conteudo .item a, .materiais a, ul.arquivos a, .item a, a[onclick*=jsfcljs], a[href]")
         val seenKeys = mutableSetOf<String>()
 
         for (link in links) {
@@ -159,8 +162,13 @@ object CourseInfoParser {
             }
 
             val contextText = SigaaHtmlUtils.normalizeText(
-                listOfNotNull(link.parent()?.text(), link.attr("class"), link.selectFirst("img")?.attr("src"))
-                    .joinToString(" "),
+                listOfNotNull(
+                    link.parent()?.text(),
+                    link.attr("id"),
+                    link.attr("onclick"),
+                    link.attr("class"),
+                    link.selectFirst("img")?.attr("src"),
+                ).joinToString(" "),
             )
             val date = DATE_REGEX.find(link.parent()?.text().orEmpty())?.groupValues?.get(1)
             val type = classifyMaterialType(contextText, href, title)
@@ -192,8 +200,12 @@ object CourseInfoParser {
             normalizedContext.contains("questionario") || normTitle.contains("questionario") ->
                 CourseMaterialType.QUIZ
             normalizedContext.contains("arquivo") ||
+                normalizedContext.contains("materialarquivo") ||
+                normalizedContext.contains("porta_arquivos") ||
                 normalizedContext.contains("download") ||
                 normalizedContext.contains("pdf") ||
+                normalizedContext.contains("doc.png") ||
+                normalizedContext.contains("ppt.png") ||
                 href?.contains("verArquivo", ignoreCase = true) == true ||
                 Regex("\\.(pdf|docx?|pptx?|xlsx?|zip)$", RegexOption.IGNORE_CASE).containsMatchIn(title) ->
                 CourseMaterialType.FILE

@@ -59,10 +59,10 @@
 - [x] Workflow `.github/workflows/android-ci.yml` (`./gradlew testDebugUnitTest lintDebug assembleDebug`).
 
 ### Marco 4 — Cliente SIGAA & Parsers (`si3.ufc.br`)
-- [ ] Script local de anonimização de HTML do SIGAA (remove nome, matrícula, CPF e e-mail).
-- [ ] **[Ação manual do Railton]** Capturar e anonimizar fixtures HTML reais (`Portal`, `Notas`, `Faltas`, `Participantes`, `Informações`, `vinculos.jsf`).
-- [ ] Implementar `SigaaClient` (`OkHttp` + `CookieJar` + `javax.faces.ViewState`), `SigaaLoginFlow` (HTTP + múltiplos vínculos + `WebView` fallback local).
-- [ ] Implementar e testar 5 parsers `Jsoup` isolados com JUnit + `MockWebServer`: `PortalParser`, `CourseInfoParser`, `AttendanceParser`, `GradesParser` e `ParticipantsParser`.
+- [x] Script local de anonimização de HTML do SIGAA (`scripts/anonymize_sigaa_html.py`, 100% offline; remove nome, matrícula/SIAPE, CPF, RG, e-mail, telefone, fotos e tokens de sessão/ViewState).
+- [ ] **[Ação manual opcional do Railton]** Capturar e anonimizar fixtures HTML reais (`Portal`, `Notas`, `Faltas`, `Participantes`, `Informações`, `vinculos.jsf`) para substituir/complementar as 9 fixtures sintéticas já em `android/app/src/test/resources/fixtures/sigaa/` (ver `README.md` na pasta).
+- [x] Implementar `SigaaClient` (`OkHttp 4` + `SigaaCookieJar` em memória + `javax.faces.ViewState` + bloqueio de redirect externo), `SigaaLoginFlow` (HTTP + `vinculos.jsf` + interface `SigaaWebViewFallback`) e cofre seguro (`SecureCredentialVault` com DataStore + Google Tink / Android Keystore) conectado ao `AppContainer`.
+- [x] Implementar e testar 5 parsers `Jsoup` isolados com JUnit + `MockWebServer` (`PortalParser`, `CourseInfoParser`, `AttendanceParser`, `GradesParser` e `ParticipantsParser`) — `.github/workflows/android-ci.yml` verde no run `52207358200` (34 testes JVM, `lintDebug` e `assembleDebug`).
 
 ### Marco 5 — UI "SIGAA Melhorado" + Sync Background
 - [ ] Telas Compose: `LoginScreen`, `HomeScreen` (Próxima Aula + Semáforo + link `/bloco`), `TimetableScreen` (grade semanal + export `.ics`), `CourseDetailScreen` (4 abas: Informações, Faltas em horas/dias, Notas & Simulador UFC, Participantes com busca) e `SettingsScreen`.

@@ -35,16 +35,16 @@
 ## 3. Roadmap de Execução (6 Marcos)
 
 ### Marco 1 — Polimento Web & Calendário Oficial (`web/`)
-- [ ] Corrigir bug de timezone no `RRULE;UNTIL` em `web/src/features/agenda/lib/ics.ts` e `web/src/features/agenda/lib/google-calendar.ts` (`America/Fortaleza` UTC-3: converter fim do dia local para `(untilDate + 1 dia)T025959Z` para não cortar aulas noturnas `21:00–22:00`).
-- [ ] Corrigir edge case em `web/src/features/agenda/lib/calendar-builder.ts` quando `DTSTART` da primeira ocorrência cai em feriado/recesso (avançar `+7 dias` e remover essa data do `EXDATE`).
-- [ ] Expandir `web/src/features/agenda/lib/types.ts` e `web/src/data/calendario-ufc.json` com:
+- [x] Corrigir bug de timezone no `RRULE;UNTIL` em `web/src/features/agenda/lib/ics.ts` e `web/src/features/agenda/lib/google-calendar.ts` (`America/Fortaleza` UTC-3: converter fim do dia local para `(untilDate + 1 dia)T025959Z` para não cortar aulas noturnas `21:00–22:00`).
+- [x] Corrigir edge case em `web/src/features/agenda/lib/calendar-builder.ts` quando `DTSTART` da primeira ocorrência cai em feriado/recesso (avançar `+7 dias` e remover essa data do `EXDATE`).
+- [x] Expandir `web/src/features/agenda/lib/types.ts` e `web/src/data/calendario-ufc.json` com:
   - `recesses` multi-dia (`startDate..endDate`, ex.: Encontros Universitários e recessos oficiais).
   - Escopos de campi UFC (`nacional`, `ceara`, `ufc`, `fortaleza`, `sobral`, `quixada`, `russas`, `crateus`, `itapaje`).
   - Conferência CEPE de `2026.1`, `2026.2`, `2027.1` (`2027-03-01` a `2027-07-22`) e adição de `2027.2` (`2027-08-09` a `2027-12-22`).
-- [ ] Expor `calendario-ufc.json` no build (`dist/calendario-ufc.json`) a partir da mesma fonte única `web/src/data/calendario-ufc.json`.
-- [ ] Mapear `colorIndex` → `colorId` no Google Calendar + seletor de lembrete padrão (`Sem aviso` / `15 min` / `30 min`) aplicado em `VALARM` (`.ics`) e `reminders.overrides` (Google Calendar).
-- [ ] Permitir desmarcar feriados/recessos individuais na `AgendaPage.tsx` e adicionar seção/modal de **Privacidade & Auditoria** (requisito da verificação OAuth do Google).
-- [ ] Criar suíte `web/tests/google-calendar.test.ts` e expandir `calendar-builder.test.ts` e `ics.test.ts`.
+- [x] Expor `calendario-ufc.json` no build (`dist/calendario-ufc.json`) a partir da mesma fonte única `web/src/data/calendario-ufc.json`.
+- [x] Mapear `colorIndex` → `colorId` no Google Calendar + seletor de lembrete padrão (`Sem aviso` / `15 min` / `30 min`) aplicado em `VALARM` (`.ics`) e `reminders.overrides` (Google Calendar).
+- [x] Permitir desmarcar feriados/recessos individuais na `AgendaPage.tsx` e adicionar seção/modal de **Privacidade & Auditoria** (requisito da verificação OAuth do Google).
+- [x] Criar suíte `web/tests/google-calendar.test.ts` e expandir `calendar-builder.test.ts` e `ics.test.ts`.
 
 ### Marco 2 — Publicação Web (`facilita.dev/agenda`) & Integração no Hub
 - [ ] Criar repositório público `railton-vasconcelos/sigaa-de-bolso` no GitHub e validar CI verde (`.github/workflows/ci.yml`).
@@ -99,7 +99,7 @@
 ### Fase 1 — Web (`facilita.dev/agenda`)
 - [x] Estrutura Feature-First + lógica pura isolada em `web/src/features/agenda/lib/`
 - [x] `typecheck`, `test` e `build` passando (base inicial com 16 testes)
-- [ ] Marco 1 concluído (timezone `UNTIL`, `DTSTART` em feriado, recessos multi-dia, campi UFC, `2027.2`, `colorId`/lembretes, Privacidade & Auditoria, `google-calendar.test.ts`, `dist/calendario-ufc.json`)
+- [x] Marco 1 concluído (timezone `UNTIL`, `DTSTART` em feriado, recessos multi-dia, campi UFC, `2027.2`, `colorId`/lembretes, Privacidade & Auditoria, `google-calendar.test.ts`, `dist/calendario-ufc.json`)
 - [ ] Dark + Light fosco conferidos no desktop e mobile (`>= 44px`, sem scroll horizontal)
 - [ ] Auditoria `grep -rnE "https?://" web/src/` alinhada com `SECURITY.md`
 - [ ] Worker `facilita-agenda` publicado e `facilita/docs/catalog.json` atualizado

@@ -1,11 +1,39 @@
-import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const CALENDARIO_JSON_PATH = resolve(__dirname, 'src/data/calendario-ufc.json');
+
+function emitCalendarioJsonPlugin(): Plugin {
+  return {
+    name: 'emit-calendario-ufc-json',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'calendario-ufc.json',
+        source: readFileSync(CALENDARIO_JSON_PATH, 'utf-8'),
+      });
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url?.split('?')[0].endsWith('/calendario-ufc.json')) {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(readFileSync(CALENDARIO_JSON_PATH, 'utf-8'));
+          return;
+        }
+        next();
+      });
+    },
+  };
+}
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
   plugins: [
     react(),
+    emitCalendarioJsonPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],

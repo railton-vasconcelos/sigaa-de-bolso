@@ -1,21 +1,48 @@
-import type { RecurringClassEvent, SemesterCalendar } from './types';
+import { formatUntilUtc } from './calendar-builder';
+import type { RecurringClassEvent, ReminderMinutes, SemesterCalendar } from './types';
 
 export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
 const GOOGLE_GSI_SRC = 'https://accounts.google.com/gsi/client';
 const GOOGLE_CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
 const SYNC_SOURCE_TAG = 'sigaa-de-bolso';
 
+/**
+ * Mapeamento de `colorIndex` (0..5 dos tokens 02. Instrumento) para `colorId` oficial da Google Calendar API v3:
+ * 7=Peacock (teal), 6=Tangerine (laranja), 2=Sage (verde), 5=Banana (amarelo), 11=Tomato (vermelho), 8=Graphite (cinza).
+ */
+export const GOOGLE_EVENT_COLOR_IDS = ['7', '6', '2', '5', '11', '8'] as const;
+
+export function mapColorIndexToGoogleColorId(colorIndex: number): string {
+  const len = GOOGLE_EVENT_COLOR_IDS.length;
+  const normalized = ((colorIndex % len) + len) % len;
+  return GOOGLE_EVENT_COLOR_IDS[normalized];
+}
+
+export interface GoogleEventReminderOverride {
+  method: 'popup' | 'email';
+  minutes: number;
+}
+
 export interface GoogleCalendarEventResource {
   id?: string;
   summary?: string;
   location?: string;
   description?: string;
+  colorId?: string;
   start?: { dateTime?: string; timeZone?: string };
   end?: { dateTime?: string; timeZone?: string };
   recurrence?: string[];
+  reminders?: {
+    useDefault: boolean;
+    overrides?: GoogleEventReminderOverride[];
+  };
   extendedProperties?: {
     private?: Record<string, string>;
   };
+}
+
+export interface GoogleEventPayloadOptions {
+  reminderMinutes?: ReminderMinutes;
 }
 
 export interface CalendarSyncDiff {
@@ -65,8 +92,7 @@ function buildLocalIsoDateTime(isoDate: string, hhmm: string): string {
 }
 
 function buildRruleAndExdate(event: RecurringClassEvent): string[] {
-  const [y, m, d] = event.untilDate.split('-');
-  const rules = [`RRULE:FREQ=WEEKLY;UNTIL=${y}${m}${d}T235959Z`];
+  const rules = [`RRULE:FREQ=WEEKLY;UNTIL=${formatUntilUtc(event.untilDate)}`];
 
   if (event.excludedDates.length > 0) {
     const [hh, mm] = event.startTime.split(':');
@@ -80,12 +106,15 @@ function buildRruleAndExdate(event: RecurringClassEvent): string[] {
 
 export function buildGoogleEventPayload(
   event: RecurringClassEvent,
-  semesterId: string
+  semesterId: string,
+  options: GoogleEventPayloadOptions = {}
 ): GoogleCalendarEventResource {
+  const reminderMinutes = options.reminderMinutes ?? 15;
   return {
     summary: event.summary,
     location: event.location,
     description: event.description,
+    colorId: mapColorIndexToGoogleColorId(event.colorIndex),
     start: {
       dateTime: buildLocalIsoDateTime(event.startDate, event.startTime),
       timeZone: event.timezone,
@@ -95,6 +124,16 @@ export function buildGoogleEventPayload(
       timeZone: event.timezone,
     },
     recurrence: buildRruleAndExdate(event),
+    reminders:
+      reminderMinutes > 0
+        ? {
+            useDefault: false,
+            overrides: [{ method: 'popup', minutes: reminderMinutes }],
+          }
+        : {
+            useDefault: false,
+            overrides: [],
+          },
     extendedProperties: {
       private: {
         source: SYNC_SOURCE_TAG,
@@ -103,6 +142,15 @@ export function buildGoogleEventPayload(
       },
     },
   };
+}
+
+function normalizeReminders(reminders?: GoogleCalendarEventResource['reminders']): string {
+  if (!reminders) return '';
+  const overrides = [...(reminders.overrides ?? [])]
+    .map((o) => `${o.method}:${o.minutes}`)
+    .sort()
+    .join(',');
+  return `${reminders.useDefault ? '1' : '0'}|${overrides}`;
 }
 
 function eventNeedsUpdate(
@@ -116,9 +164,11 @@ function eventNeedsUpdate(
     (existing.summary ?? '') !== (desired.summary ?? '') ||
     (existing.location ?? '') !== (desired.location ?? '') ||
     (existing.description ?? '') !== (desired.description ?? '') ||
+    (existing.colorId ?? '') !== (desired.colorId ?? '') ||
     (existing.start?.dateTime ?? '').slice(0, 19) !== (desired.start?.dateTime ?? '').slice(0, 19) ||
     (existing.end?.dateTime ?? '').slice(0, 19) !== (desired.end?.dateTime ?? '').slice(0, 19) ||
-    existingRecurrence !== desiredRecurrence
+    existingRecurrence !== desiredRecurrence ||
+    normalizeReminders(existing.reminders) !== normalizeReminders(desired.reminders)
   );
 }
 
@@ -129,7 +179,8 @@ function eventNeedsUpdate(
 export function computeCalendarSyncDiff(
   existingEvents: GoogleCalendarEventResource[],
   desiredEvents: RecurringClassEvent[],
-  semesterId: string
+  semesterId: string,
+  options: GoogleEventPayloadOptions = {}
 ): CalendarSyncDiff {
   const managedByKey = new Map<string, GoogleCalendarEventResource>();
   for (const item of existingEvents) {
@@ -151,7 +202,7 @@ export function computeCalendarSyncDiff(
       toCreate.push(event);
       continue;
     }
-    const desiredPayload = buildGoogleEventPayload(event, semesterId);
+    const desiredPayload = buildGoogleEventPayload(event, semesterId, options);
     if (eventNeedsUpdate(existing, desiredPayload)) {
       toUpdate.push({ id: existing.id, event });
     }
@@ -278,7 +329,8 @@ async function findOrCreateSemesterCalendar(
 export async function syncEventsToGoogleCalendar(
   accessToken: string,
   semester: SemesterCalendar,
-  events: RecurringClassEvent[]
+  events: RecurringClassEvent[],
+  options: GoogleEventPayloadOptions = {}
 ): Promise<CalendarSyncResult> {
   const calendar = await findOrCreateSemesterCalendar(accessToken, semester);
   const encodedCalId = encodeURIComponent(calendar.id);
@@ -290,19 +342,19 @@ export async function syncEventsToGoogleCalendar(
     )}&maxResults=250`
   );
 
-  const diff = computeCalendarSyncDiff(existingRes.items ?? [], events, semester.id);
+  const diff = computeCalendarSyncDiff(existingRes.items ?? [], events, semester.id, options);
 
   for (const event of diff.toCreate) {
     await googleFetch(accessToken, `/calendars/${encodedCalId}/events`, {
       method: 'POST',
-      body: JSON.stringify(buildGoogleEventPayload(event, semester.id)),
+      body: JSON.stringify(buildGoogleEventPayload(event, semester.id, options)),
     });
   }
 
   for (const { id, event } of diff.toUpdate) {
     await googleFetch(accessToken, `/calendars/${encodedCalId}/events/${encodeURIComponent(id)}`, {
       method: 'PUT',
-      body: JSON.stringify(buildGoogleEventPayload(event, semester.id)),
+      body: JSON.stringify(buildGoogleEventPayload(event, semester.id, options)),
     });
   }
 

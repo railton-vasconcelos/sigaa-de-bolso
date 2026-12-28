@@ -1,4 +1,5 @@
-import type { RecurringClassEvent, SemesterCalendar } from './types';
+import { formatUntilUtc } from './calendar-builder';
+import type { RecurringClassEvent, ReminderMinutes, SemesterCalendar } from './types';
 
 function escapeIcsText(value: string): string {
   return value
@@ -12,11 +13,6 @@ function formatLocalDateTime(isoDate: string, hhmm: string): string {
   const [y, m, d] = isoDate.split('-');
   const [hh, mm] = hhmm.split(':');
   return `${y}${m}${d}T${hh}${mm}00`;
-}
-
-function formatUntilDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split('-');
-  return `${y}${m}${d}T235959Z`;
 }
 
 function buildTimezoneBlock(tzid: string): string[] {
@@ -34,13 +30,20 @@ function buildTimezoneBlock(tzid: string): string[] {
   ];
 }
 
+export interface BuildIcsOptions {
+  reminderMinutes?: ReminderMinutes;
+}
+
 /**
- * Gera conteúdo .ics compatível com RFC 5545 usando datas locais e EXDATE para feriados da UFC.
+ * Gera conteúdo .ics compatível com RFC 5545 usando datas locais, EXDATE para feriados/recessos da UFC
+ * e VALARM opcional.
  */
 export function buildIcsContent(
   events: RecurringClassEvent[],
-  semester: SemesterCalendar
+  semester: SemesterCalendar,
+  options: BuildIcsOptions = {}
 ): string {
+  const reminderMinutes = options.reminderMinutes ?? 15;
   const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -60,7 +63,7 @@ export function buildIcsContent(
     lines.push(`SUMMARY:${escapeIcsText(event.summary)}`);
     lines.push(`DTSTART;TZID=${event.timezone}:${formatLocalDateTime(event.startDate, event.startTime)}`);
     lines.push(`DTEND;TZID=${event.timezone}:${formatLocalDateTime(event.startDate, event.endTime)}`);
-    lines.push(`RRULE:FREQ=WEEKLY;UNTIL=${formatUntilDate(event.untilDate)}`);
+    lines.push(`RRULE:FREQ=WEEKLY;UNTIL=${formatUntilUtc(event.untilDate)}`);
 
     if (event.excludedDates.length > 0) {
       const exdates = event.excludedDates
@@ -73,6 +76,15 @@ export function buildIcsContent(
       lines.push(`LOCATION:${escapeIcsText(event.location)}`);
     }
     lines.push(`DESCRIPTION:${escapeIcsText(event.description)}`);
+
+    if (reminderMinutes > 0) {
+      lines.push('BEGIN:VALARM');
+      lines.push(`TRIGGER:-PT${reminderMinutes}M`);
+      lines.push('ACTION:DISPLAY');
+      lines.push(`DESCRIPTION:${escapeIcsText(`Aula em ${reminderMinutes} min: ${event.summary}`)}`);
+      lines.push('END:VALARM');
+    }
+
     lines.push('END:VEVENT');
   }
 

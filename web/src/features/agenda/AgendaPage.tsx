@@ -1,29 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   Calendar,
+  Check,
   CheckCircle2,
   Download,
   ExternalLink,
   Image as ImageIcon,
   Loader2,
+  Lock,
   MapPin,
   ShieldCheck,
   Smartphone,
+  X,
 } from 'lucide-react';
 import { FacilitaLogo, ThemeToggle } from '../../components/BrandMark';
 import type { ThemeMode } from '../../lib/theme';
 import { PdfDropzone } from './components/PdfDropzone';
 import { useAgendaImport } from './hooks/useAgendaImport';
 import {
+  GOOGLE_CALENDAR_SCOPE,
   requestGoogleAccessToken,
   syncEventsToGoogleCalendar,
   type CalendarSyncResult,
 } from './lib/google-calendar';
 import { renderScheduleWallpaperDataUrl } from './lib/grade-png';
 import { buildIcsContent } from './lib/ics';
-import { WEEKDAY_SHORT, type Weekday } from './lib/types';
+import { WEEKDAY_SHORT, type ReminderMinutes, type Weekday } from './lib/types';
 
 interface AgendaPageProps {
   mode: ThemeMode;
@@ -33,6 +37,7 @@ interface AgendaPageProps {
 const HUB_URL = import.meta.env.VITE_HUB_URL || 'https://facilita.dev';
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 const REPO_URL = 'https://github.com/railton-vasconcelos/sigaa-de-bolso';
+const GOOGLE_PERMISSIONS_URL = 'https://myaccount.google.com/permissions';
 
 type SyncState =
   | { kind: 'idle' }
@@ -54,6 +59,13 @@ function formatShortDateBr(isoDate: string): string {
   return `${day}/${month}`;
 }
 
+function formatExclusionDateRange(startDate: string, endDate: string): string {
+  if (startDate === endDate) {
+    return formatShortDateBr(startDate);
+  }
+  return `${formatShortDateBr(startDate)}–${formatShortDateBr(endDate)}`;
+}
+
 export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
   const {
     status,
@@ -62,7 +74,10 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
     parsed,
     semester,
     events,
-    activeHolidays,
+    activeExclusions,
+    disabledExclusionIds,
+    enabledExclusionsCount,
+    toggleExclusion,
     importPdf,
     updateDateRange,
     reset,
@@ -70,13 +85,26 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
 
   const [syncState, setSyncState] = useState<SyncState>({ kind: 'idle' });
   const [pngFeedback, setPngFeedback] = useState<string | null>(null);
+  const [reminderMinutes, setReminderMinutes] = useState<ReminderMinutes>(15);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+
+  useEffect(() => {
+    if (!privacyOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPrivacyOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [privacyOpen]);
 
   const hasSaturday = parsed?.courses.some((c) => c.slots.some((s) => s.weekday === 7)) ?? false;
   const visibleDays: Weekday[] = hasSaturday ? [2, 3, 4, 5, 6, 7] : [2, 3, 4, 5, 6];
 
   const handleDownloadIcs = () => {
     if (!semester || events.length === 0) return;
-    const ics = buildIcsContent(events, semester);
+    const ics = buildIcsContent(events, semester, { reminderMinutes });
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     triggerDownload(url, `ufc-${semester.id}.ics`);
@@ -109,7 +137,9 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
     setSyncState({ kind: 'loading' });
     try {
       const accessToken = await requestGoogleAccessToken(GOOGLE_CLIENT_ID);
-      const result = await syncEventsToGoogleCalendar(accessToken, semester, events);
+      const result = await syncEventsToGoogleCalendar(accessToken, semester, events, {
+        reminderMinutes,
+      });
       setSyncState({ kind: 'ok', result });
     } catch (err) {
       setSyncState({
@@ -138,6 +168,14 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
           </a>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setPrivacyOpen(true)}
+            >
+              <ShieldCheck size={16} aria-hidden="true" />
+              <span>Privacidade e Auditoria</span>
+            </button>
             <ThemeToggle mode={mode} onToggle={onToggleMode} />
           </div>
         </div>
@@ -174,6 +212,11 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
                   <span className="badge badge-accent tabular-nums">
                     Semestre {semester.id}
                   </span>
+                  {parsed.city && (
+                    <span className="badge">
+                      Campus {parsed.city}
+                    </span>
+                  )}
                   {parsed.startDate && parsed.endDate && (
                     <span className="badge badge-ok">
                       Datas lidas do Atestado
@@ -183,7 +226,11 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
                     {parsed.courses.length} disciplinas · {events.length} encontros semanais
                   </span>
                   <span className="badge tabular-nums">
-                    {activeHolidays.length} feriados/recessos cortados
+                    {enabledExclusionsCount}
+                    {enabledExclusionsCount !== activeExclusions.length
+                      ? ` de ${activeExclusions.length}`
+                      : ''}{' '}
+                    feriados/recessos cortados
                   </span>
                 </div>
 
@@ -205,6 +252,18 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
                       value={semester.endDate}
                       onChange={(e) => updateDateRange('endDate', e.target.value)}
                     />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="reminder-minutes">Lembrete padrão</label>
+                    <select
+                      id="reminder-minutes"
+                      value={reminderMinutes}
+                      onChange={(e) => setReminderMinutes(Number(e.target.value) as ReminderMinutes)}
+                    >
+                      <option value={0}>Sem aviso</option>
+                      <option value={15}>15 min antes</option>
+                      <option value={30}>30 min antes</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -284,15 +343,37 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
                 </div>
               )}
 
-              {activeHolidays.length > 0 && (
-                <ul className="holidays-list" aria-label="Feriados e recessos cortados automaticamente">
-                  {activeHolidays.map((holiday) => (
-                    <li key={holiday.date} className="holiday-chip tabular-nums">
-                      <span className="mono">{formatShortDateBr(holiday.date)}</span>
-                      <span>{holiday.name}</span>
-                    </li>
-                  ))}
-                </ul>
+              {activeExclusions.length > 0 && (
+                <div className="holidays-block">
+                  <p className="holidays-hint">
+                    Feriados e recessos na janela (desmarque se houver aula ou reposição):
+                  </p>
+                  <ul className="holidays-list" aria-label="Feriados e recessos cortados automaticamente">
+                    {activeExclusions.map((item) => {
+                      const isEnabled = !disabledExclusionIds.has(item.id);
+                      return (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className={`holiday-chip tabular-nums ${isEnabled ? 'is-active' : 'is-disabled'}`}
+                            aria-pressed={isEnabled}
+                            onClick={() => toggleExclusion(item.id)}
+                          >
+                            {isEnabled ? (
+                              <Check size={13} aria-hidden="true" />
+                            ) : (
+                              <X size={13} aria-hidden="true" />
+                            )}
+                            <span className="mono">
+                              {formatExclusionDateRange(item.startDate, item.endDate)}
+                            </span>
+                            <span className="holiday-chip-name">{item.name}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               )}
             </section>
 
@@ -435,6 +516,61 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
           <span className="badge">Fase 2 · Código aberto</span>
         </section>
 
+        <section
+          id="privacidade"
+          className="panel privacy-section"
+          aria-labelledby="privacy-section-title"
+        >
+          <div className="privacy-section-header">
+            <div>
+              <h2 id="privacy-section-title" className="privacy-title">
+                <Lock size={17} aria-hidden="true" />
+                Privacidade &amp; Auditoria
+              </h2>
+              <p className="privacy-subtitle">
+                Política pública de uso de dados do SIGAA de Bolso (<code className="mono">facilita.dev/agenda</code>).
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPrivacyOpen(true)}
+            >
+              Ver checklist de auditoria
+            </button>
+          </div>
+
+          <div className="privacy-grid">
+            <article className="privacy-item">
+              <h3>PDF processado 100% no dispositivo</h3>
+              <p>
+                Seu Atestado de Matrícula é lido em memória pelo <code className="mono">pdfjs-dist</code>.
+                Nenhum arquivo, nome, matrícula, docente ou horário é enviado para servidores próprios.
+              </p>
+            </article>
+            <article className="privacy-item">
+              <h3>Escopo mínimo no Google Agenda</h3>
+              <p>
+                Ao sincronizar, solicitamos apenas{' '}
+                <code className="mono">calendar.app.created</code> com escolha explícita de conta. O app
+                só cria e atualiza a agenda dedicada <code className="mono">UFC — semestre</code> e nunca
+                lê sua agenda pessoal.
+              </p>
+            </article>
+            <article className="privacy-item">
+              <h3>Zero telemetria e revogação fácil</h3>
+              <p>
+                Não usamos analytics nem cookies de rastreamento; apenas o tema visual fica no{' '}
+                <code className="mono">localStorage</code>. Você pode revogar o acesso em{' '}
+                <a href={GOOGLE_PERMISSIONS_URL} target="_blank" rel="noreferrer">
+                  Permissões da Conta Google
+                </a>
+                .
+              </p>
+            </article>
+          </div>
+        </section>
+
         <footer className="tool-footer">
           <span>
             Fonte oficial:{' '}
@@ -448,12 +584,110 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
           </span>
           <div className="tool-footer-links">
             <span>Roda 100% no navegador · Zero senha no servidor</span>
+            <button
+              type="button"
+              className="footer-link-btn"
+              onClick={() => setPrivacyOpen(true)}
+            >
+              Privacidade &amp; Auditoria
+            </button>
             <a href={REPO_URL} target="_blank" rel="noreferrer">
               Auditar código no GitHub
             </a>
           </div>
         </footer>
       </main>
+
+      {privacyOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPrivacyOpen(false);
+          }}
+        >
+          <div
+            className="modal-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="privacy-modal-title"
+          >
+            <div className="modal-header">
+              <div className="modal-title-wrap">
+                <ShieldCheck size={18} aria-hidden="true" />
+                <h2 id="privacy-modal-title">Privacidade &amp; Auditoria Técnica</h2>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost modal-close"
+                aria-label="Fechar janela de privacidade"
+                onClick={() => setPrivacyOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <div className="privacy-block">
+                <h3>1. Garantias verificáveis no navegador</h3>
+                <ul>
+                  <li>
+                    <strong>Zero upload de PDF:</strong> ao selecionar o Atestado de Matrícula, nenhuma
+                    requisição <code className="mono">POST</code> ou <code className="mono">PUT</code> sai
+                    do navegador. Exportar <code className="mono">.ics</code> e PNG funciona inclusive offline.
+                  </li>
+                  <li>
+                    <strong>Zero backend e zero telemetria:</strong> não há servidor próprio, banco de dados,
+                    Google Analytics, Sentry ou pixels de rastreamento.
+                  </li>
+                  <li>
+                    <strong>Armazenamento local mínimo:</strong> somente a preferência de tema (
+                    <code className="mono">facilita-theme-mode</code>) é salva no{' '}
+                    <code className="mono">localStorage</code>.
+                  </li>
+                </ul>
+              </div>
+
+              <div className="privacy-block">
+                <h3>2. Acesso à API do Google Agenda</h3>
+                <p>
+                  Somente quando você clica em <strong>Sincronizar com Google Agenda</strong>, o navegador
+                  carrega <code className="mono">accounts.google.com/gsi/client</code> e pede autorização
+                  restrita ao escopo:
+                </p>
+                <p className="privacy-scope mono">{GOOGLE_CALENDAR_SCOPE}</p>
+                <p>
+                  Esse escopo impede leitura ou edição da sua agenda principal ou de terceiros — apenas a
+                  agenda criada pelo app (<code className="mono">UFC — &lt;semestre&gt;</code>) pode ser
+                  gerenciada, e você pode revogar o acesso a qualquer momento em{' '}
+                  <a href={GOOGLE_PERMISSIONS_URL} target="_blank" rel="noreferrer">
+                    myaccount.google.com/permissions
+                  </a>
+                  .
+                </p>
+              </div>
+
+              <div className="privacy-block">
+                <h3>3. Como auditar em 2 minutos</h3>
+                <ul>
+                  <li>
+                    Abra o DevTools (<code className="mono">F12 → Network</code>), marque{' '}
+                    <em>Preserve log</em> e envie o PDF: confirme que zero requisições de rede transportam
+                    seu arquivo.
+                  </li>
+                  <li>
+                    Inspecione o código-fonte público e a lista completa de domínios permitidos no{' '}
+                    <a href={REPO_URL} target="_blank" rel="noreferrer">
+                      repositório oficial no GitHub
+                    </a>
+                    .
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { parseAtestadoText } from '../lib/atestado-parser';
 import {
   buildRecurringEvents,
-  getActiveHolidaysInWindow,
+  getActiveExclusionsInWindow,
   getSemesterCalendar,
 } from '../lib/calendar-builder';
 import type { ParsedAtestado, SemesterCalendar } from '../lib/types';
@@ -67,6 +67,7 @@ export function useAgendaImport() {
     startDate: string;
     endDate: string;
   } | null>(null);
+  const [disabledExclusionIds, setDisabledExclusionIds] = useState<Set<string>>(() => new Set());
 
   const blocoBaseUrl = import.meta.env.VITE_BLOCO_URL || 'https://facilita.dev/bloco';
 
@@ -96,10 +97,12 @@ export function useAgendaImport() {
           startDate: calendar.startDate,
           endDate: calendar.endDate,
         });
+        setDisabledExclusionIds(new Set());
         setStatus('ready');
       } catch (err) {
         setParsed(null);
         setSemesterOverride(null);
+        setDisabledExclusionIds(new Set());
         setStatus('error');
         setError(
           err instanceof Error
@@ -117,6 +120,19 @@ export function useAgendaImport() {
     setFileName(null);
     setParsed(null);
     setSemesterOverride(null);
+    setDisabledExclusionIds(new Set());
+  }, []);
+
+  const toggleExclusion = useCallback((exclusionId: string) => {
+    setDisabledExclusionIds((current) => {
+      const next = new Set(current);
+      if (next.has(exclusionId)) {
+        next.delete(exclusionId);
+      } else {
+        next.add(exclusionId);
+      }
+      return next;
+    });
   }, []);
 
   const semester: SemesterCalendar | null = useMemo(() => {
@@ -136,13 +152,18 @@ export function useAgendaImport() {
 
   const events = useMemo(() => {
     if (!parsed || !semester) return [];
-    return buildRecurringEvents(parsed.courses, semester);
-  }, [parsed, semester]);
+    return buildRecurringEvents(parsed.courses, semester, { disabledExclusionIds });
+  }, [parsed, semester, disabledExclusionIds]);
 
-  const activeHolidays = useMemo(() => {
+  const activeExclusions = useMemo(() => {
     if (!semester) return [];
-    return getActiveHolidaysInWindow(semester);
+    return getActiveExclusionsInWindow(semester);
   }, [semester]);
+
+  const enabledExclusionsCount = useMemo(
+    () => activeExclusions.filter((item) => !disabledExclusionIds.has(item.id)).length,
+    [activeExclusions, disabledExclusionIds]
+  );
 
   const updateDateRange = useCallback((field: 'startDate' | 'endDate', value: string) => {
     if (!value) return;
@@ -159,7 +180,10 @@ export function useAgendaImport() {
     parsed,
     semester,
     events,
-    activeHolidays,
+    activeExclusions,
+    disabledExclusionIds,
+    enabledExclusionsCount,
+    toggleExclusion,
     importPdf,
     updateDateRange,
     reset,

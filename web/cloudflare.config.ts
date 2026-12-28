@@ -6,9 +6,9 @@ export default {
       { type: 'fetch', pattern: 'facilita.dev/agenda*', zone: 'facilita.dev' },
       { type: 'fetch', pattern: 'www.facilita.dev/agenda*', zone: 'facilita.dev' },
     ],
-  },
-  assets: {
-    basePath: '/agenda',
-    notFoundHandling: 'single-page-application',
+    assets: {
+      basePath: '/agenda',
+      notFoundHandling: 'single-page-application',
+    },
   },
 };

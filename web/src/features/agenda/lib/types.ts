@@ -44,7 +44,17 @@ export const ParsedAtestadoSchema = z.object({
 });
 export type ParsedAtestado = z.infer<typeof ParsedAtestadoSchema>;
 
-export const HolidayScopeSchema = z.enum(['nacional', 'ceara', 'fortaleza', 'ufc']);
+export const HolidayScopeSchema = z.enum([
+  'nacional',
+  'ceara',
+  'ufc',
+  'fortaleza',
+  'sobral',
+  'quixada',
+  'russas',
+  'crateus',
+  'itapaje',
+]);
 export type HolidayScope = z.infer<typeof HolidayScopeSchema>;
 
 export const CalendarHolidaySchema = z.object({
@@ -53,6 +63,14 @@ export const CalendarHolidaySchema = z.object({
   scope: HolidayScopeSchema,
 });
 export type CalendarHoliday = z.infer<typeof CalendarHolidaySchema>;
+
+export const CalendarRecessSchema = z.object({
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  name: z.string().min(1),
+  scope: HolidayScopeSchema,
+});
+export type CalendarRecess = z.infer<typeof CalendarRecessSchema>;
 
 export const SemesterCalendarSchema = z.object({
   id: z.string().regex(/^\d{4}\.[12]$/),
@@ -63,8 +81,22 @@ export const SemesterCalendarSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   holidays: z.array(CalendarHolidaySchema),
+  recesses: z.array(CalendarRecessSchema).optional(),
 });
 export type SemesterCalendar = z.infer<typeof SemesterCalendarSchema>;
+
+export const REMINDER_OPTIONS = [0, 15, 30] as const;
+export type ReminderMinutes = (typeof REMINDER_OPTIONS)[number];
+
+export interface CalendarExclusion {
+  id: string;
+  kind: 'holiday' | 'recess';
+  startDate: string;
+  endDate: string;
+  name: string;
+  scope: HolidayScope;
+  dates: string[];
+}
 
 export interface RecurringClassEvent {
   syncKey: string;

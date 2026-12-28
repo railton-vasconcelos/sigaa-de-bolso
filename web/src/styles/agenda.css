@@ -222,7 +222,8 @@
   color: var(--text-muted);
 }
 
-.field input[type="date"] {
+.field input[type="date"],
+.field select {
   min-height: 40px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
@@ -231,6 +232,11 @@
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 0.85rem;
+}
+
+.field select {
+  font-family: var(--font-body);
+  cursor: pointer;
 }
 
 .actions-bar {
@@ -447,7 +453,19 @@
   color: var(--text-muted);
 }
 
-/* Lista de feriados cortados */
+/* Lista de feriados e recessos cortados */
+.holidays-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.holidays-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
 .holidays-list {
   display: flex;
   flex-wrap: wrap;
@@ -461,12 +479,202 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 36px;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--surface-muted);
   font-size: 0.78rem;
   color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, opacity 150ms ease;
+}
+
+.holiday-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.holiday-chip.is-disabled {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.holiday-chip.is-disabled .holiday-chip-name {
+  text-decoration: line-through;
+}
+
+/* Seção & modal de Privacidade e Auditoria */
+.privacy-section {
+  gap: var(--space-4);
+}
+
+.privacy-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.privacy-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.privacy-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.privacy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-3);
+}
+
+.privacy-item {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.privacy-item h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.privacy-item p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.footer-link-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.footer-link-btn:hover {
+  text-decoration: underline;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--topbar-bg);
+  backdrop-filter: blur(6px);
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 640px;
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-elevated);
+}
+
+.modal-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ok);
+}
+
+.modal-title-wrap h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.modal-close {
+  min-width: 40px;
+  padding: 0;
+}
+
+.modal-body {
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.privacy-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.privacy-block h3 {
+  margin: 0;
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.privacy-block p,
+.privacy-block li {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.privacy-block ul {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.privacy-scope {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--accent);
+  font-size: 0.8rem;
+  overflow-x: auto;
 }
 
 /* Callout da Fase 2 (APK Android) */
@@ -548,8 +756,18 @@
   }
 
   .field,
-  .field input[type="date"] {
+  .field input[type="date"],
+  .field select {
     width: 100%;
+    min-height: 44px;
+  }
+
+  .holiday-chip {
+    min-height: 44px;
+  }
+
+  .modal-close {
+    min-width: 44px;
     min-height: 44px;
   }
 

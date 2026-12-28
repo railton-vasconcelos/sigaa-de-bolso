@@ -1,0 +1,148 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - 'android-v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Versão para build manual (ex: 0.1.0)'
+        required: false
+        default: '0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Sign & Publish Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version metadata
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/android-v* ]]; then
+            VERSION_NAME="${GITHUB_REF_NAME#android-v}"
+          else
+            VERSION_NAME="${{ github.event.inputs.version_name }}"
+          fi
+          VERSION_NAME="${VERSION_NAME:-0.1.0}"
+          echo "name=${VERSION_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "code=${GITHUB_RUN_NUMBER}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${GITHUB_REF_NAME}" >> "${GITHUB_OUTPUT}"
+
+      - name: Prepare signing keystore (if secrets configured)
+        id: signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          MISSING=()
+          [[ -z "${ANDROID_KEYSTORE_BASE64}" ]] && MISSING+=("ANDROID_KEYSTORE_BASE64")
+          [[ -z "${ANDROID_KEYSTORE_PASSWORD}" ]] && MISSING+=("ANDROID_KEYSTORE_PASSWORD")
+          [[ -z "${ANDROID_KEY_ALIAS}" ]] && MISSING+=("ANDROID_KEY_ALIAS")
+          [[ -z "${ANDROID_KEY_PASSWORD}" ]] && MISSING+=("ANDROID_KEY_PASSWORD")
+
+          if [[ ${#MISSING[@]} -gt 0 ]]; then
+            if [[ "${GITHUB_REF}" == refs/tags/android-v* ]]; then
+              echo "::error::Secrets de assinatura ausentes para release pública: ${MISSING[*]}"
+              exit 1
+            fi
+            echo "::warning::Secrets de assinatura ausentes (${MISSING[*]}). Gerando APK não assinado apenas para validação do workflow_dispatch."
+            echo "signed=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          KEYSTORE_PATH="${RUNNER_TEMP}/release-keystore.jks"
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_PATH}"
+          echo "path=${KEYSTORE_PATH}" >> "${GITHUB_OUTPUT}"
+          echo "signed=true" >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Test, lint and build release APK
+        working-directory: android
+        env:
+          ANDROID_VERSION_NAME: ${{ steps.version.outputs.name }}
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle wrapper --gradle-version 8.11.1
+          ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
+
+      - name: Package APK and SHA256SUMS.txt
+        id: pkg
+        shell: bash
+        run: |
+          VERSION_NAME="${{ steps.version.outputs.name }}"
+          SIGNED="${{ steps.signing.outputs.signed }}"
+          OUT_DIR="${RUNNER_TEMP}/release-assets"
+          mkdir -p "${OUT_DIR}"
+
+          if [[ "${SIGNED}" == "true" ]]; then
+            SRC_APK="android/app/build/outputs/apk/release/app-release.apk"
+            DEST_NAME="sigaa-de-bolso-v${VERSION_NAME}.apk"
+          else
+            SRC_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+            DEST_NAME="sigaa-de-bolso-v${VERSION_NAME}-unsigned.apk"
+          fi
+
+          cp "${SRC_APK}" "${OUT_DIR}/${DEST_NAME}"
+          (cd "${OUT_DIR}" && sha256sum "${DEST_NAME}" > SHA256SUMS.txt)
+          cat "${OUT_DIR}/SHA256SUMS.txt"
+
+          echo "dir=${OUT_DIR}" >> "${GITHUB_OUTPUT}"
+          echo "apk_name=${DEST_NAME}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigaa-de-bolso-v${{ steps.version.outputs.name }}
+          path: |
+            ${{ steps.pkg.outputs.dir }}/${{ steps.pkg.outputs.apk_name }}
+            ${{ steps.pkg.outputs.dir }}/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          DIR="${{ steps.pkg.outputs.dir }}"
+          APK="${{ steps.pkg.outputs.apk_name }}"
+          VERSION_NAME="${{ steps.version.outputs.name }}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${DIR}/${APK}" "${DIR}/SHA256SUMS.txt" --clobber
+          else
+            gh release create "${TAG}" \
+              "${DIR}/${APK}" \
+              "${DIR}/SHA256SUMS.txt" \
+              --title "SIGAA de Bolso Android v${VERSION_NAME}" \
+              --generate-notes
+          fi
+
+      - name: Shred temporary keystore
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f "${RUNNER_TEMP}/release-keystore.jks" ]]; then
+            rm -f "${RUNNER_TEMP}/release-keystore.jks"
+          fi

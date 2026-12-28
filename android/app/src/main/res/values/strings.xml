@@ -6,4 +6,8 @@
     <string name="notif_channel_attendance_desc">Alertas de novas faltas e proximidade do limite de 25% da UFC.</string>
     <string name="notif_channel_materials_name">Arquivos e tarefas</string>
     <string name="notif_channel_materials_desc">Alertas de novos arquivos, links e tarefas publicadas nas turmas.</string>
+    <string name="widget_course_card_label">Cadeira UFC</string>
+    <string name="widget_course_card_desc">Acompanha uma disciplina específica com bloco, horário, faltas em horas/dias e nota.</string>
+    <string name="widget_semester_overview_label">Semáforo do Semestre</string>
+    <string name="widget_semester_overview_desc">Lista rolável com todas as cadeiras, faltas em horas/dias, semáforo e notas.</string>
 </resources>

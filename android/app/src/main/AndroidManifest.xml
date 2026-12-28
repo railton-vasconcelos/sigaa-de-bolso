@@ -24,6 +24,39 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".widget.CourseWidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.SigaaDeBolso">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.CourseCardWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_course_card_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/course_card_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SemesterOverviewWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_semester_overview_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/semester_overview_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

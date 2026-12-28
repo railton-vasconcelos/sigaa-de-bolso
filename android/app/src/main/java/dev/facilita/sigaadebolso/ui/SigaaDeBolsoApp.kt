@@ -42,6 +42,7 @@ import dev.facilita.sigaadebolso.ui.screens.LoginUiState
 import dev.facilita.sigaadebolso.ui.screens.SettingsScreen
 import dev.facilita.sigaadebolso.ui.screens.TimetableScreen
 import dev.facilita.sigaadebolso.ui.theme.InstrumentoThemeTokens
+import dev.facilita.sigaadebolso.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -340,7 +341,10 @@ fun SigaaDeBolsoApp(
                                 hasNotificationPermission = hasNotifPermission,
                                 calendarFeedback = calendarFeedback,
                                 onToggleTheme = { isDark ->
-                                    scope.launch { container.appPreferences.setDarkTheme(isDark) }
+                                    scope.launch {
+                                        container.appPreferences.setDarkTheme(isDark)
+                                        WidgetUpdater.refreshAll(context)
+                                    }
                                 },
                                 onToggleSyncEnabled = { enabled ->
                                     scope.launch {
@@ -387,12 +391,16 @@ fun SigaaDeBolsoApp(
                                     scope.launch { container.appPreferences.setNotifyNewMaterial(enabled) }
                                 },
                                 onChangeCampus = { campus ->
-                                    scope.launch { container.appPreferences.setCampusScope(campus) }
+                                    scope.launch {
+                                        container.appPreferences.setCampusScope(campus)
+                                        WidgetUpdater.refreshAll(context)
+                                    }
                                 },
                                 onRefreshCalendar = {
                                     calendarFeedback = "Consultando facilita.dev/agenda/calendario-ufc.json..."
                                     scope.launch {
                                         val res = container.repository.refreshPublicCalendar()
+                                        res.onSuccess { WidgetUpdater.refreshAll(context) }
                                         calendarFeedback = res.fold(
                                             onSuccess = { "Calendário atualizado (${it.semesters.size} semestres)." },
                                             onFailure = { "Falha ao atualizar: ${it.message ?: "sem conexão"}" },

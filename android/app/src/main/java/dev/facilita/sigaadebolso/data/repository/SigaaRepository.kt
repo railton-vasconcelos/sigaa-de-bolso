@@ -50,6 +50,8 @@ class SigaaRepository(
     private val sigaaLoginFlow: SigaaLoginFlow,
     private val calendarRepository: UfcCalendarRepository,
     private val notifier: LocalNotifier,
+    private val onDataChanged: suspend () -> Unit = {},
+    private val onLogoutCleared: suspend () -> Unit = {},
 ) {
     private val courseStorage = object : CourseStorage {
         override suspend fun readAll(): List<CourseSnapshot> =
@@ -235,6 +237,7 @@ class SigaaRepository(
         val outcome = syncEngine.syncFromPortal(portal)
         val prefs = appPreferences.current()
         notifier.notifyChanges(outcome.changes, prefs)
+        runCatching { onDataChanged() }
         return outcome
     }
 
@@ -257,5 +260,6 @@ class SigaaRepository(
         dao.clearSyncMeta()
         dao.clearCalendarCache()
         appPreferences.resetForLogout()
+        runCatching { onLogoutCleared() }
     }
 }

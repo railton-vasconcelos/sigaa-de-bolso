@@ -11,6 +11,8 @@ import dev.facilita.sigaadebolso.data.sigaa.SigaaClient
 import dev.facilita.sigaadebolso.data.sigaa.SigaaConfig
 import dev.facilita.sigaadebolso.data.sigaa.SigaaLoginFlow
 import dev.facilita.sigaadebolso.sync.LocalNotifier
+import dev.facilita.sigaadebolso.widget.WidgetBindingsStore
+import dev.facilita.sigaadebolso.widget.WidgetUpdater
 
 /**
  * Contêiner de injeção manual de dependências (sem Hilt/Dagger).
@@ -61,6 +63,11 @@ class AppContainer(context: Context) {
             sigaaLoginFlow = sigaaLoginFlow,
             calendarRepository = calendarRepository,
             notifier = localNotifier,
+            onDataChanged = { WidgetUpdater.refreshAll(appContext) },
+            onLogoutCleared = {
+                WidgetBindingsStore(appContext).clearAll()
+                WidgetUpdater.refreshAll(appContext)
+            },
         )
     }
 }

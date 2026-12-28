@@ -37,6 +37,7 @@ interface AgendaPageProps {
 const HUB_URL = import.meta.env.VITE_HUB_URL || 'https://facilita.dev';
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 const REPO_URL = 'https://github.com/railton-vasconcelos/sigaa-de-bolso';
+const RELEASES_URL = `${REPO_URL}/releases/latest`;
 const GOOGLE_PERMISSIONS_URL = 'https://myaccount.google.com/permissions';
 
 type SyncState =
@@ -500,20 +501,31 @@ export function AgendaPage({ mode, onToggleMode }: AgendaPageProps) {
           </>
         )}
 
-        <section className="apk-callout" aria-label="Em breve: APK Android">
+        <section className="apk-callout" aria-label="APK Android (opcional)">
           <div className="apk-callout-copy">
             <h2>
               <Smartphone size={18} aria-hidden="true" />
-              Em breve: APK Android (opcional)
+              APK Android (opcional)
             </h2>
             <p>
-              Para quem quiser painel de faltas em dias de aula, calculadora UFC (média 7,0 / AF 5,0),
-              widgets na tela inicial (<strong>Próxima Aula</strong> e <strong>Semáforo</strong>) e alertas
-              locais — conectando direto do celular no <code className="mono">si3.ufc.br</code>, sem passar senha
-              em servidor nenhum e com código aberto auditável.
+              Painel de faltas em horas/dias, simulador UFC (média 7,0 / AF 5,0), widgets nativos na tela
+              inicial (<strong>card configurável por cadeira</strong> e <strong>semáforo do semestre</strong>)
+              e alertas locais — conectando direto do celular no <code className="mono">si3.ufc.br</code>, com
+              código aberto e checksum <code className="mono">SHA256SUMS.txt</code>.
             </p>
           </div>
-          <span className="badge">Fase 2 · Código aberto</span>
+          <div className="apk-callout-actions">
+            <a
+              href={RELEASES_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-primary"
+            >
+              <Download size={16} aria-hidden="true" />
+              Baixar APK (GitHub Releases)
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
+          </div>
         </section>
 
         <section

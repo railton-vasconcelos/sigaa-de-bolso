@@ -712,6 +712,13 @@
   color: var(--text-secondary);
 }
 
+.apk-callout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Rodapé de transparência */
 .tool-footer {
   margin-top: var(--space-4);

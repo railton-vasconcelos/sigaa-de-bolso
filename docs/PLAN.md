@@ -47,10 +47,10 @@
 - [x] Criar suíte `web/tests/google-calendar.test.ts` e expandir `calendar-builder.test.ts` e `ics.test.ts`.
 
 ### Marco 2 — Publicação Web (`facilita.dev/agenda`) & Integração no Hub
-- [ ] Criar repositório público `railton-vasconcelos/sigaa-de-bolso` no GitHub e validar CI verde (`.github/workflows/ci.yml`).
+- [x] Criar repositório público `railton-vasconcelos/sigaa-de-bolso` no GitHub e validar CI verde (`.github/workflows/ci.yml`).
 - [ ] **[Ação manual do Railton]** Criar OAuth Client ID Web na Google Cloud Console (origem `https://facilita.dev`, escopo restrito `calendar.app.created`) e fornecer `VITE_GOOGLE_CLIENT_ID`.
-- [ ] Publicar Cloudflare Worker `facilita-agenda` (`VITE_BASE_PATH=/agenda/ VITE_HUB_URL=/ VITE_BLOCO_URL=/bloco npm run build && npx cf deploy ./dist`).
-- [ ] Atualizar `facilita/docs/catalog.json` (`id: 4` → `status: "live"`), `facilita/docs/ROADMAP.md` e `facilita/README.md`.
+- [x] Publicar Cloudflare Worker `facilita-agenda` (`VITE_BASE_PATH=/agenda/ VITE_HUB_URL=/ VITE_BLOCO_URL=/bloco npm run build && npx cf deploy ./dist`).
+- [x] Atualizar `facilita/docs/catalog.json` (`id: 4` → `status: "live"`), `facilita/docs/ROADMAP.md` e `facilita/README.md`.
 
 ### Marco 3 — Fundação Android (`android/`)
 - [ ] Scaffolding Gradle (`gradle/libs.versions.toml`, Kotlin 2.1, Jetpack Compose, Jetpack Glance, Room, DataStore + Tink, OkHttp 4, Jsoup, WorkManager).
@@ -102,7 +102,7 @@
 - [x] Marco 1 concluído (timezone `UNTIL`, `DTSTART` em feriado, recessos multi-dia, campi UFC, `2027.2`, `colorId`/lembretes, Privacidade & Auditoria, `google-calendar.test.ts`, `dist/calendario-ufc.json`)
 - [ ] Dark + Light fosco conferidos no desktop e mobile (`>= 44px`, sem scroll horizontal)
 - [ ] Auditoria `grep -rnE "https?://" web/src/` alinhada com `SECURITY.md`
-- [ ] Worker `facilita-agenda` publicado e `facilita/docs/catalog.json` atualizado
+- [x] Worker `facilita-agenda` publicado e `facilita/docs/catalog.json` atualizado
 
 ### Fase 2 — Android (`android/`)
 - [ ] `./gradlew testDebugUnitTest lintDebug assembleDebug` verde no GitHub Actions

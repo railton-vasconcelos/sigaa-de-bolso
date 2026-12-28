@@ -280,7 +280,7 @@ fun SigaaGradesReport.toSnapshot(): GradesSnapshot = GradesSnapshot(
             label = item.label,
             weight = item.weight,
             score = item.score,
-            maxScore = item.maxScore,
+            maxScore = item.maxScore ?: 10.0,
         )
     },
     reportedAverage = reportedAverage,

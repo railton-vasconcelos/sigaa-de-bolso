@@ -32,7 +32,7 @@ data class CalendarSemester(
 @Serializable
 data class UfcCalendarData(
     val sourceUrl: String = "https://www.ufc.br/calendario-universitario",
-    val timezone: String = DEFAULT_TIMEZONE,
+    val timezone: String = UfcCalendar.DEFAULT_TIMEZONE,
     val semesters: List<CalendarSemester> = emptyList(),
 )
 

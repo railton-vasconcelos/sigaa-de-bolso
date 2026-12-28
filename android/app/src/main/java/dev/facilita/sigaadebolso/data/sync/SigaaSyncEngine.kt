@@ -171,24 +171,26 @@ class SigaaSyncEngine(
     private fun canOpenCourse(course: SigaaCourseSummary): Boolean =
         course.formParams.isNotEmpty() || !course.idTurma.isNullOrBlank()
 
-    private suspend fun fetchMenuHtml(action: SigaaMenuAction): String? = try {
-        val response = when {
-            action.formParams.isNotEmpty() -> client.postForm(
-                pathOrUrl = action.formAction ?: DEFAULT_AVA_ACTION,
-                formFields = action.formParams,
-                includeViewState = true,
-            )
-            !action.href.isNullOrBlank() -> client.get(action.href)
-            else -> return null
+    private suspend fun fetchMenuHtml(action: SigaaMenuAction): String? {
+        return try {
+            val response = when {
+                action.formParams.isNotEmpty() -> client.postForm(
+                    pathOrUrl = action.formAction ?: DEFAULT_AVA_ACTION,
+                    formFields = action.formParams,
+                    includeViewState = true,
+                )
+                !action.href.isNullOrBlank() -> client.get(action.href)
+                else -> return null
+            }
+            if (response.statusCode !in 200..299) {
+                return null
+            }
+            response.body.takeIf { it.isNotBlank() }
+        } catch (ex: SigaaSecurityException) {
+            throw ex
+        } catch (_: Exception) {
+            null
         }
-        if (response.statusCode !in 200..299) {
-            return null
-        }
-        response.body.takeIf { it.isNotBlank() }
-    } catch (ex: SigaaSecurityException) {
-        throw ex
-    } catch (_: Exception) {
-        null
     }
 
     companion object {

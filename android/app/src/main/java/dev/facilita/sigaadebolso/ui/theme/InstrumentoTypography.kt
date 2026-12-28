@@ -2,17 +2,28 @@ package dev.facilita.sigaadebolso.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import dev.facilita.sigaadebolso.R
 
 /**
- * Escala tipográfica alinhada à Direção 02. Instrumento.
- * Os arquivos de fonte IBM Plex Sans/Mono podem ser adicionados em res/font/ no Marco 5
- * sem alterar os nomes semânticos desta escala.
+ * Escala tipográfica oficial da Direção 02. Instrumento.
+ * Fontes estáticas IBM Plex Sans e IBM Plex Mono embutidas em res/font/ (zero requisição externa).
  */
-val InstrumentoSansFamily: FontFamily = FontFamily.SansSerif
-val InstrumentoMonoFamily: FontFamily = FontFamily.Monospace
+val InstrumentoSansFamily: FontFamily = FontFamily(
+    Font(resId = R.font.ibm_plex_sans_regular, weight = FontWeight.Normal),
+    Font(resId = R.font.ibm_plex_sans_medium, weight = FontWeight.Medium),
+    Font(resId = R.font.ibm_plex_sans_semibold, weight = FontWeight.SemiBold),
+    Font(resId = R.font.ibm_plex_sans_bold, weight = FontWeight.Bold),
+)
+
+val InstrumentoMonoFamily: FontFamily = FontFamily(
+    Font(resId = R.font.ibm_plex_mono_regular, weight = FontWeight.Normal),
+    Font(resId = R.font.ibm_plex_mono_medium, weight = FontWeight.Medium),
+    Font(resId = R.font.ibm_plex_mono_semibold, weight = FontWeight.SemiBold),
+)
 
 val InstrumentoMonoStyle = TextStyle(
     fontFamily = InstrumentoMonoFamily,

@@ -1,0 +1,91 @@
+{
+  "sourceUrl": "https://www.ufc.br/calendario-universitario",
+  "timezone": "America/Fortaleza",
+  "semesters": [
+    {
+      "id": "2026.1",
+      "verified": true,
+      "startDate": "2026-03-02",
+      "endDate": "2026-07-07",
+      "holidays": [
+        { "date": "2026-03-19", "name": "Dia de São José", "scope": "ceara" },
+        { "date": "2026-03-25", "name": "Data Magna do Ceará", "scope": "ceara" },
+        { "date": "2026-04-02", "name": "Quinta-feira Santa", "scope": "crateus" },
+        { "date": "2026-04-03", "name": "Sexta-feira Santa", "scope": "nacional" },
+        { "date": "2026-04-13", "name": "Aniversário de Fortaleza", "scope": "fortaleza" },
+        { "date": "2026-04-21", "name": "Tiradentes", "scope": "nacional" },
+        { "date": "2026-05-01", "name": "Dia do Trabalho", "scope": "nacional" },
+        { "date": "2026-06-04", "name": "Corpus Christi", "scope": "nacional" },
+        { "date": "2026-07-05", "name": "Dia do Município de Sobral", "scope": "sobral" }
+      ],
+      "recesses": []
+    },
+    {
+      "id": "2026.2",
+      "verified": true,
+      "startDate": "2026-08-10",
+      "endDate": "2026-12-11",
+      "holidays": [
+        { "date": "2026-08-15", "name": "Nossa Senhora da Assunção", "scope": "fortaleza" },
+        { "date": "2026-09-07", "name": "Independência do Brasil", "scope": "nacional" },
+        { "date": "2026-09-15", "name": "Dia da Bandeira de Itapajé", "scope": "itapaje" },
+        { "date": "2026-10-04", "name": "São Francisco de Assis", "scope": "itapaje" },
+        { "date": "2026-10-12", "name": "Nossa Senhora Aparecida", "scope": "nacional" },
+        { "date": "2026-10-27", "name": "Aniversário de Quixadá", "scope": "quixada" },
+        { "date": "2026-10-28", "name": "Dia do Servidor Público (conferir UFC)", "scope": "ufc" },
+        { "date": "2026-11-02", "name": "Finados", "scope": "nacional" },
+        { "date": "2026-11-15", "name": "Proclamação da República", "scope": "nacional" },
+        { "date": "2026-11-20", "name": "Consciência Negra", "scope": "nacional" },
+        { "date": "2026-11-27", "name": "Nossa Senhora de Fátima", "scope": "russas" },
+        { "date": "2026-12-08", "name": "Nossa Senhora da Conceição", "scope": "sobral" }
+      ],
+      "recesses": [
+        {
+          "startDate": "2026-11-04",
+          "endDate": "2026-11-06",
+          "name": "Encontros Universitários UFC",
+          "scope": "ufc"
+        }
+      ]
+    },
+    {
+      "id": "2027.1",
+      "verified": false,
+      "startDate": "2027-03-01",
+      "endDate": "2027-07-22",
+      "holidays": [
+        { "date": "2027-03-19", "name": "Dia de São José", "scope": "ceara" },
+        { "date": "2027-03-25", "name": "Data Magna do Ceará", "scope": "ceara" },
+        { "date": "2027-03-26", "name": "Sexta-feira Santa", "scope": "nacional" },
+        { "date": "2027-04-13", "name": "Aniversário de Fortaleza", "scope": "fortaleza" },
+        { "date": "2027-04-21", "name": "Tiradentes", "scope": "nacional" },
+        { "date": "2027-05-01", "name": "Dia do Trabalho", "scope": "nacional" },
+        { "date": "2027-05-27", "name": "Corpus Christi", "scope": "nacional" },
+        { "date": "2027-07-05", "name": "Dia do Município de Sobral", "scope": "sobral" },
+        { "date": "2027-07-20", "name": "Emancipação Política de Itapajé", "scope": "itapaje" }
+      ],
+      "recesses": []
+    },
+    {
+      "id": "2027.2",
+      "verified": false,
+      "startDate": "2027-08-09",
+      "endDate": "2027-12-22",
+      "holidays": [
+        { "date": "2027-08-15", "name": "Nossa Senhora da Assunção", "scope": "fortaleza" },
+        { "date": "2027-09-07", "name": "Independência do Brasil", "scope": "nacional" },
+        { "date": "2027-09-15", "name": "Dia da Bandeira de Itapajé", "scope": "itapaje" },
+        { "date": "2027-10-04", "name": "São Francisco de Assis", "scope": "itapaje" },
+        { "date": "2027-10-12", "name": "Nossa Senhora Aparecida", "scope": "nacional" },
+        { "date": "2027-10-27", "name": "Aniversário de Quixadá", "scope": "quixada" },
+        { "date": "2027-10-28", "name": "Dia do Servidor Público (conferir UFC)", "scope": "ufc" },
+        { "date": "2027-11-02", "name": "Finados", "scope": "nacional" },
+        { "date": "2027-11-15", "name": "Proclamação da República", "scope": "nacional" },
+        { "date": "2027-11-20", "name": "Consciência Negra", "scope": "nacional" },
+        { "date": "2027-11-27", "name": "Nossa Senhora de Fátima", "scope": "russas" },
+        { "date": "2027-12-08", "name": "Nossa Senhora da Conceição", "scope": "sobral" }
+      ],
+      "recesses": []
+    }
+  ]
+}

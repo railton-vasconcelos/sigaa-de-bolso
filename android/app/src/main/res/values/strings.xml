@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">SIGAA de Bolso</string>
+    <string name="notif_channel_grades_name">Notas lançadas</string>
+    <string name="notif_channel_grades_desc">Alertas quando uma nova nota aparece ou muda no SIGAA.</string>
+    <string name="notif_channel_attendance_name">Faltas e limites</string>
+    <string name="notif_channel_attendance_desc">Alertas de novas faltas e proximidade do limite de 25% da UFC.</string>
+    <string name="notif_channel_materials_name">Arquivos e tarefas</string>
+    <string name="notif_channel_materials_desc">Alertas de novos arquivos, links e tarefas publicadas nas turmas.</string>
 </resources>
